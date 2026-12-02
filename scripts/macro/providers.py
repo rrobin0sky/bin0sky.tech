@@ -10,7 +10,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any, Callable
+
+BASELINES_DIR = Path(__file__).resolve().parent / "baselines"
 
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -315,16 +318,49 @@ def _find_prev_value(records: list[tuple[str, float, dict[str, Any]]], target_da
     return records[idx][1]
 
 
+def load_baseline_records(filename: str) -> list[tuple[str, float, dict[str, Any]]]:
+    """Load frozen historical monthly baseline records from scripts/macro/baselines/<filename>."""
+    path = BASELINES_DIR / filename
+    if not path.exists():
+        return []
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return []
+    out: list[tuple[str, float, dict[str, Any]]] = []
+    for row in rows:
+        if not isinstance(row, list) or len(row) < 2:
+            continue
+        d = str(row[0])
+        try:
+            v = float(row[1])
+        except (TypeError, ValueError):
+            continue
+        meta = row[2] if len(row) > 2 and isinstance(row[2], dict) else {}
+        out.append((d, v, meta))
+    return out
+
+
 def build_metric_payload(
     config: dict[str, Any],
     records: list[tuple[str, float, dict[str, Any]]],
     backfill: bool = False,
+    baseline_records: list[tuple[str, float, dict[str, Any]]] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Build compact dashboard metric object and D1 point rows from aligned historical records."""
     if not records:
         raise ValueError(f"Metric {config['id']} produced 0 records")
 
     records = sorted(records, key=lambda r: r[0])
+    earliest_live_date = records[0][0]
+    merged_by_date: dict[str, tuple[str, float, dict[str, Any]]] = {}
+    for rec in baseline_records or []:
+        if rec[0] < earliest_live_date:
+            merged_by_date[rec[0]] = rec
+    for rec in records:
+        merged_by_date[rec[0]] = rec
+    full_records = [merged_by_date[d] for d in sorted(merged_by_date.keys())]
+
     latest_date_str, latest_val, latest_meta = records[-1]
     latest_date = dt.date.fromisoformat(latest_date_str)
     decimals = int(config.get("decimals", 2))
@@ -347,6 +383,9 @@ def build_metric_payload(
     pct_5y = round(100.0 * sum(1 for v in vals_5y if v <= latest_val) / len(vals_5y), 1)
     pct_10y = round(100.0 * sum(1 for v in vals_10y if v <= latest_val) / len(vals_10y), 1)
 
+    vals_max = [r[1] for r in full_records]
+    pct_max = round(100.0 * sum(1 for v in vals_max if v <= latest_val) / len(vals_max), 1)
+
     zones = config["zones"]
     if latest_val >= float(zones["high"]):
         zone_state = "high"
@@ -355,20 +394,26 @@ def build_metric_payload(
     else:
         zone_state = "neutral"
 
-    # Weekly sample for full 10Y history + daily points for last 35 days
+    # Multi-resolution series:
+    # - Pre-10Y (< cutoff_10y): monthly (month-end)
+    # - 10Y window [cutoff_10y, recent_cutoff): weekly (ISO week)
+    # - Recent 35 days: daily
     recent_cutoff = (latest_date - dt.timedelta(days=35)).isoformat()
+    monthly_map: dict[str, tuple[str, float, dict[str, Any]]] = {}
     weekly_map: dict[tuple[int, int], tuple[str, float, dict[str, Any]]] = {}
     recent_points: list[tuple[str, float, dict[str, Any]]] = []
-    for rec in records:
+    for rec in full_records:
         if rec[0] < cutoff_10y:
-            continue
-        if rec[0] >= recent_cutoff:
+            monthly_map[rec[0][:7]] = rec
+        elif rec[0] >= recent_cutoff:
             recent_points.append(rec)
         else:
             iso = dt.date.fromisoformat(rec[0]).isocalendar()
             weekly_map[(iso[0], iso[1])] = rec
 
     merged_series_map: dict[str, tuple[str, float, dict[str, Any]]] = {}
+    for rec in monthly_map.values():
+        merged_series_map[rec[0]] = rec
     for rec in weekly_map.values():
         merged_series_map[rec[0]] = rec
     for rec in recent_points:
@@ -379,7 +424,13 @@ def build_metric_payload(
         for d, v, m in sorted(merged_series_map.values(), key=lambda x: x[0])
     ]
 
-    db_cutoff = "0000-00-00" if backfill else (latest_date - dt.timedelta(days=45)).isoformat()
+    if backfill:
+        points_source = full_records
+        db_cutoff = "0000-00-00"
+    else:
+        points_source = records
+        db_cutoff = (latest_date - dt.timedelta(days=45)).isoformat()
+
     points_for_db = [
         {
             "metric_id": config["id"],
@@ -387,7 +438,7 @@ def build_metric_payload(
             "value": round(v, 6),
             "meta": m,
         }
-        for d, v, m in records
+        for d, v, m in points_source
         if d >= db_cutoff
     ]
 
@@ -414,9 +465,16 @@ def build_metric_payload(
             "min_10y": round(min(vals_10y), 4),
             "max_10y": round(max(vals_10y), 4),
             "count_10y": len(vals_10y),
+            "start_date": full_records[0][0],
+            "pct_max": pct_max,
+            "median_max": round(statistics.median(vals_max), 4),
+            "min_max": round(min(vals_max), 4),
+            "max_max": round(max(vals_max), 4),
+            "count_max": len(vals_max),
         },
         "zones": zones,
         "zone_state": zone_state,
+        "milestones": config.get("milestones", []),
         "guide": config["guide"],
         "series": series,
     }

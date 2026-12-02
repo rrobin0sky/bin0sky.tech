@@ -11,6 +11,7 @@ from ..providers import (
     fetch_sina_global_futures,
     fetch_sina_us_index,
     fetch_yahoo_chart,
+    load_baseline_records,
 )
 
 CONFIG: dict[str, Any] = {
@@ -53,6 +54,12 @@ CONFIG: dict[str, Any] = {
         ],
         "companion_refs": ["实际利率 (TIPS)", "标普 500 含息全收益", "美联储资产负债表"],
     },
+    "milestones": [
+        {"date": "1987-10", "label": "87股灾"},
+        {"date": "1999-08", "label": "2000科网顶"},
+        {"date": "2011-08", "label": "2011黄金顶"},
+        {"date": "2020-03", "label": "2020疫情"},
+    ],
 }
 
 
@@ -105,7 +112,8 @@ def collect(context: dict[str, Any], backfill: bool = False) -> tuple[dict[str, 
         }
 
     records = align_and_compute(dji_map, gold_map, calc, max_ffill_days=5)
-    metric_obj, points = build_metric_payload(CONFIG, records, backfill=backfill)
+    baseline = load_baseline_records("dow_gold_1986_2015.json")
+    metric_obj, points = build_metric_payload(CONFIG, records, backfill=backfill, baseline_records=baseline)
     comp = metric_obj["latest"]["components"]
     comp["summary"] = f"道指 {comp['dji']:,.0f} · 黄金 ${comp['gold']:,.1f}"
     return metric_obj, points

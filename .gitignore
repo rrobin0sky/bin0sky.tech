@@ -31,3 +31,7 @@ build_redesign.py
 apply_redesign.py
 *.tmp
 *.bak
+
+# Python bytecode
+__pycache__/
+*.pyc

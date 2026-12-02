@@ -694,7 +694,7 @@
       <div id="categoryPills" class="pill-group">
         <button class="cat-pill active" data-cat="all" onclick="setCategory('all', this)">全部指标</button>
       </div>
-      <span class="hint-text">点击任意指标行展开/收起：数值指南 · 反向提醒 · 10年走势</span>
+      <span class="hint-text">点击任意指标行展开/收起：数值指南 · 反向提醒 · 10年走势与 MAX 大周期</span>
     </div>
 
     <main class="table-card" id="mainSurface">
@@ -797,6 +797,19 @@
       render();
     }
 
+    function getChartSubtitle(m, rangeKey) {
+      const st = m.stats || {};
+      const z = m.zones || {};
+      const dec = m.decimals != null ? m.decimals : 2;
+      const unit = m.unit || '';
+      if (rangeKey === 'MAX') {
+        const startYear = (st.start_date && st.start_date.slice(0, 4)) || '早期';
+        const pctMax = st.pct_max != null ? Number(st.pct_max).toFixed(1) + '%' : '—';
+        return `大周期望远镜 (${startYear}~至今) · 全周期分位 ${pctMax} · 区间 [${fmtVal(st.min_max, dec, unit)} ~ ${fmtVal(st.max_max, dec, unit)}] · 日常评估仍以主表 10Y 分位为准`;
+      }
+      return `公式：${m.formula} · 虚线参考：高档 ${fmtVal(z.high, dec, unit)} / 中位数 ${fmtVal(st.median_10y, dec, unit)} / 低档 ${fmtVal(z.low, dec, unit)}`;
+    }
+
     function setRange(metricId, rangeKey, ev) {
       if (ev) ev.stopPropagation();
       state.ranges[metricId] = rangeKey;
@@ -804,6 +817,8 @@
       if (metric) {
         const buttons = document.querySelectorAll(`[data-range-for="${CSS.escape(metricId)}"]`);
         buttons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-range') === rangeKey));
+        const subEl = document.getElementById(`chart-sub-${metricId}`);
+        if (subEl) subEl.textContent = getChartSubtitle(metric, rangeKey);
         renderMetricChart(metric);
       }
     }
@@ -894,12 +909,14 @@
             <div class="chart-top">
               <div>
                 <div class="chart-title">${esc(m.name)} · 历史轨迹与高低阈值带</div>
-                <div class="chart-formula mono">公式：${esc(m.formula)} · 虚线参考：高档 ${fmtVal(z.high, dec, m.unit)} / 中位数 ${fmtVal(st.median_10y, dec, m.unit)} / 低档 ${fmtVal(z.low, dec, m.unit)}</div>
+                <div class="chart-formula mono" id="chart-sub-${esc(m.id)}">${esc(getChartSubtitle(m, rangeKey))}</div>
               </div>
               <div class="range-tabs">
-                ${['1Y', '3Y', '5Y', '10Y'].map((rk) => `
-                  <button class="range-btn ${rangeKey === rk ? 'active' : ''}" data-range-for="${esc(m.id)}" data-range="${rk}" onclick="setRange('${esc(m.id)}', '${rk}', event)">${rk}</button>
-                `).join('')}
+                ${['1Y', '3Y', '5Y', '10Y', 'MAX'].map((rk) => {
+                  const startYear = (st.start_date && st.start_date.slice(0, 4)) || '';
+                  const label = (rk === 'MAX' && startYear) ? `MAX (${startYear}~)` : rk;
+                  return `<button class="range-btn ${rangeKey === rk ? 'active' : ''}" data-range-for="${esc(m.id)}" data-range="${rk}" onclick="setRange('${esc(m.id)}', '${rk}', event)">${esc(label)}</button>`;
+                }).join('')}
               </div>
             </div>
             <div class="chart-box">
@@ -949,6 +966,53 @@
       }
     };
 
+    const milestonesPlugin = {
+      id: 'milestones',
+      afterDatasetsDraw(chart) {
+        const cfg = chart.options.plugins && chart.options.plugins.milestones;
+        if (!cfg || !Array.isArray(cfg.items) || cfg.items.length === 0) return;
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales.x) return;
+
+        ctx.save();
+        let lastX = -999;
+        let lastTier = 0;
+        cfg.items.forEach((item) => {
+          const xPos = scales.x.getPixelForValue(item.index);
+          if (!Number.isFinite(xPos) || xPos < chartArea.left || xPos > chartArea.right) return;
+
+          ctx.beginPath();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.moveTo(xPos, chartArea.top);
+          ctx.lineTo(xPos, chartArea.bottom);
+          ctx.stroke();
+
+          if (Math.abs(xPos - lastX) < 56) {
+            lastTier = (lastTier + 1) % 2;
+          } else {
+            lastTier = 0;
+          }
+          lastX = xPos;
+
+          const yText = chartArea.top + 11 + lastTier * 13;
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(208, 214, 224, 0.72)';
+          ctx.font = '10px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+          if (xPos < chartArea.left + 32) {
+            ctx.textAlign = 'left';
+          } else if (xPos > chartArea.right - 32) {
+            ctx.textAlign = 'right';
+          } else {
+            ctx.textAlign = 'center';
+          }
+          ctx.fillText(item.label, xPos, yText);
+        });
+        ctx.restore();
+      }
+    };
+
     function formatPointMeta(meta) {
       if (!meta || typeof meta !== 'object') return '';
       const parts = [];
@@ -972,14 +1036,17 @@
       if (series.length === 0) return;
 
       const rangeKey = state.ranges[metric.id] || '10Y';
-      const yearsMap = { '1Y': 1, '3Y': 3, '5Y': 5, '10Y': 10 };
-      const years = yearsMap[rangeKey] || 10;
-      const latestDateStr = series[series.length - 1][0];
-      const latestDate = new Date(latestDateStr + 'T00:00:00Z');
-      const cutoffDate = new Date(latestDate.getTime() - years * 365.25 * 86400000);
-      const cutoffStr = cutoffDate.toISOString().slice(0, 10);
+      let sliced = series;
+      if (rangeKey !== 'MAX') {
+        const yearsMap = { '1Y': 1, '3Y': 3, '5Y': 5, '10Y': 10 };
+        const years = yearsMap[rangeKey] || 10;
+        const latestDateStr = series[series.length - 1][0];
+        const latestDate = new Date(latestDateStr + 'T00:00:00Z');
+        const cutoffDate = new Date(latestDate.getTime() - years * 365.25 * 86400000);
+        const cutoffStr = cutoffDate.toISOString().slice(0, 10);
+        sliced = series.filter((pt) => pt[0] >= cutoffStr);
+      }
 
-      const sliced = series.filter((pt) => pt[0] >= cutoffStr);
       const labels = sliced.map((pt) => pt[0]);
       const values = sliced.map((pt) => pt[1]);
       const dec = metric.decimals != null ? metric.decimals : 2;
@@ -988,13 +1055,33 @@
       const st = metric.stats || {};
 
       const valsWithBounds = values.slice();
-      if (rangeKey === '10Y' || rangeKey === '5Y') {
+      if (rangeKey === '10Y' || rangeKey === '5Y' || rangeKey === 'MAX') {
         if (z.high !== undefined) valsWithBounds.push(Number(z.high));
         if (z.low !== undefined) valsWithBounds.push(Number(z.low));
       }
       const minV = Math.min.apply(null, valsWithBounds);
       const maxV = Math.max.apply(null, valsWithBounds);
       const pad = Math.max((maxV - minV) * 0.1, 0.25);
+
+      const milestoneItems = [];
+      if (rangeKey === 'MAX' && Array.isArray(metric.milestones)) {
+        metric.milestones.forEach((ms) => {
+          if (!ms || !ms.date || !ms.label) return;
+          let idx = labels.findIndex((d) => d.startsWith(ms.date));
+          if (idx === -1) {
+            idx = labels.findIndex((d) => d >= ms.date);
+          }
+          if (idx >= 0) {
+            milestoneItems.push({ index: idx, label: ms.label });
+          }
+        });
+        milestoneItems.sort((a, b) => a.index - b.index);
+      }
+
+      const medianVal = rangeKey === 'MAX' && st.median_max !== undefined ? st.median_max : st.median_10y;
+      const medianLabel = rangeKey === 'MAX' && st.median_max !== undefined
+        ? '全周期中位 ' + fmtVal(st.median_max, dec, unit)
+        : '中位 ' + fmtVal(st.median_10y, dec, unit);
 
       state.charts[metric.id] = new Chart(canvas.getContext('2d'), {
         type: 'line',
@@ -1005,7 +1092,7 @@
             data: values,
             borderColor: '#818CF8',
             backgroundColor: 'rgba(94, 106, 210, 0.08)',
-            borderWidth: 1.75,
+            borderWidth: rangeKey === 'MAX' ? 1.45 : 1.75,
             pointRadius: 0,
             pointHoverRadius: 4,
             pointHoverBackgroundColor: '#C7D2FE',
@@ -1022,10 +1109,13 @@
             thresholdLines: {
               high: z.high,
               highLabel: '高档 ' + fmtVal(z.high, dec, unit),
-              median: st.median_10y,
-              medianLabel: '中位 ' + fmtVal(st.median_10y, dec, unit),
+              median: medianVal,
+              medianLabel: medianLabel,
               low: z.low,
               lowLabel: '低档 ' + fmtVal(z.low, dec, unit)
+            },
+            milestones: {
+              items: milestoneItems
             },
             tooltip: {
               backgroundColor: 'rgba(17, 18, 20, 0.96)',
@@ -1051,7 +1141,7 @@
               grid: { display: false },
               ticks: {
                 color: '#62666D',
-                maxTicksLimit: 7,
+                maxTicksLimit: rangeKey === 'MAX' ? 9 : 7,
                 font: { size: 10.5, family: '"JetBrains Mono", monospace' }
               }
             },
@@ -1067,7 +1157,7 @@
             }
           }
         },
-        plugins: [thresholdLinesPlugin]
+        plugins: [thresholdLinesPlugin, milestonesPlugin]
       });
     }
 

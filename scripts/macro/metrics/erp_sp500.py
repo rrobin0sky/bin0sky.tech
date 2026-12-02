@@ -11,6 +11,7 @@ from ..providers import (
     fetch_danjuan_pe_history,
     fetch_eastmoney_treasury_10y,
     fetch_yahoo_chart,
+    load_baseline_records,
 )
 
 CONFIG: dict[str, Any] = {
@@ -53,6 +54,12 @@ CONFIG: dict[str, Any] = {
         ],
         "companion_refs": ["标普 500 远期 PE", "美债 10Y-2Y 利差", "企业净利润率"],
     },
+    "milestones": [
+        {"date": "1987-10", "label": "87高利率"},
+        {"date": "2000-03", "label": "2000泡沫"},
+        {"date": "2009-03", "label": "09次贷底"},
+        {"date": "2020-03", "label": "2020零利率"},
+    ],
 }
 
 
@@ -91,7 +98,8 @@ def collect(context: dict[str, Any], backfill: bool = False) -> tuple[dict[str, 
         }
 
     records = align_and_compute(sp_pe_map, us10y_map, calc, max_ffill_days=7)
-    metric_obj, points = build_metric_payload(CONFIG, records, backfill=backfill)
+    baseline = load_baseline_records("erp_sp500_1986_2016.json")
+    metric_obj, points = build_metric_payload(CONFIG, records, backfill=backfill, baseline_records=baseline)
     comp = metric_obj["latest"]["components"]
     comp["summary"] = f"PE {comp['pe']:.2f}x ({comp['ey']:.2f}%) · 美债10Y {comp['us10y']:.2f}%"
     return metric_obj, points
