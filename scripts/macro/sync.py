@@ -66,10 +66,11 @@ def main() -> int:
             ok_count += 1
             lat = metric_obj["latest"]
             st = metric_obj["stats"]
+            alert_tag = f" | alert={metric_obj['alert_level']}" if metric_obj.get("alert_level") else ""
             print(
-                f"[OK] {metric_obj['id']:16s} | {lat['date']} | "
+                f"[OK] {metric_obj['id']:22s} | {lat['date']} | "
                 f"val={lat['value']:.2f}{metric_obj['unit']} | "
-                f"10Y_pct={st['pct_10y']:.1f}% | series={len(metric_obj['series'])} | db_pts={len(points)}"
+                f"10Y_pct={st['pct_10y']:.1f}% | series={len(metric_obj['series'])} | db_pts={len(points)}{alert_tag}"
             )
         except Exception as exc:  # noqa: BLE001
             print(f"[ERR] {cfg['id']}: {exc}", file=sys.stderr)
@@ -78,20 +79,42 @@ def main() -> int:
                     "id": cfg["id"],
                     "name": cfg["name"],
                     "category": cfg["category"],
+                    "group": cfg.get("group", "valuation"),
+                    "frequency": cfg.get("frequency", "日频"),
                     "formula": cfg["formula"],
                     "unit": cfg["unit"],
                     "decimals": cfg.get("decimals", 2),
                     "zones": cfg["zones"],
+                    "milestones": cfg.get("milestones", []),
                     "guide": cfg["guide"],
                     "status": "error",
                     "error": str(exc),
                 }
             )
 
+    crisis_metrics = [m for m in metrics_out if m.get("group") == "crisis" and m.get("alert_level")]
+    red_count = sum(1 for m in crisis_metrics if m.get("alert_level") == "red")
+    yellow_count = sum(1 for m in crisis_metrics if m.get("alert_level") == "yellow")
+    green_count = sum(1 for m in crisis_metrics if m.get("alert_level") == "green")
+    if red_count >= 2:
+        overall_level, overall_label = "red", "系统性危机预警"
+    elif red_count == 1 or yellow_count >= 2:
+        overall_level, overall_label = "yellow", "风险积聚期"
+    else:
+        overall_level, overall_label = "green", "平稳期"
+
     now_iso = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
     snapshot = {
         "version": 1,
         "updated_at": now_iso,
+        "crisis_summary": {
+            "level": overall_level,
+            "label": overall_label,
+            "red": red_count,
+            "yellow": yellow_count,
+            "green": green_count,
+            "total": len(crisis_metrics),
+        },
         "metrics": metrics_out,
     }
 

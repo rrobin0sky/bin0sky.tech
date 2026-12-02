@@ -402,6 +402,112 @@
       border: 1px solid var(--amber-border);
     }
 
+    .alert-green {
+      background: var(--emerald-soft);
+      color: #6EE7B7;
+      border: 1px solid var(--emerald-border);
+    }
+
+    .alert-yellow {
+      background: var(--amber-soft);
+      color: #FCD34D;
+      border: 1px solid var(--amber-border);
+    }
+
+    .alert-red {
+      background: var(--rose-soft);
+      color: #FDA4AF;
+      border: 1px solid var(--rose-border);
+    }
+
+    .freq-tag {
+      font-size: 10px;
+      font-weight: 500;
+      color: #A5B4FC;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 0 5px;
+      border-radius: 4px;
+    }
+
+    .chg-tag {
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-left: 4px;
+    }
+
+    /* Crisis Summary Bar */
+    .crisis-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 16px;
+      margin-bottom: 14px;
+    }
+
+    .crisis-bar.visible {
+      display: flex;
+    }
+
+    .crisis-bar.level-green { border-left: 2px solid var(--emerald); }
+    .crisis-bar.level-yellow { border-left: 2px solid var(--amber); }
+    .crisis-bar.level-red { border-left: 2px solid var(--rose); }
+
+    .crisis-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .crisis-status {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .crisis-counts {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .crisis-rule {
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
+
+    .crisis-chips {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .crisis-chip {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .crisis-chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .crisis-chip.chip-red { border-color: var(--rose-border); color: #FDA4AF; }
+    .crisis-chip.chip-yellow { border-color: var(--amber-border); color: #FCD34D; }
+
     .comp-summary {
       font-size: 12px;
       color: var(--text-secondary);
@@ -690,6 +796,8 @@
       </div>
     </header>
 
+    <section id="crisisBar" class="crisis-bar" aria-live="polite"></section>
+
     <div class="filter-bar">
       <div id="categoryPills" class="pill-group">
         <button class="cat-pill active" data-cat="all" onclick="setCategory('all', this)">全部指标</button>
@@ -702,7 +810,7 @@
     </main>
 
     <footer class="page-footer">
-      <span>数据源：东方财富网 / 中证指数公司 / 蛋卷估值 · 每日收盘后 GitHub Actions 自动同步至 Cloudflare D1/KV</span>
+      <span>数据源：美联储 FRED / 东方财富网 / 中证指数公司 / 蛋卷估值 / 新浪财经 · 每日收盘后 GitHub Actions 自动同步至 Cloudflare D1/KV</span>
       <span>仅作周期位置与商业常识辅助对照，不构成买卖建议</span>
     </footer>
   </div>
@@ -736,6 +844,7 @@
     }
 
     function zoneLabel(metric) {
+      if (metric.alert_label) return metric.alert_label;
       const z = metric.zones || {};
       if (metric.zone_state === 'high') return z.high_label || '偏高';
       if (metric.zone_state === 'low') return z.low_label || '偏低';
@@ -743,9 +852,68 @@
     }
 
     function zoneClass(metric) {
+      if (metric.alert_level) return 'alert-' + metric.alert_level;
       if (metric.zone_state === 'high') return 'zone-high';
       if (metric.zone_state === 'low') return 'zone-low';
       return 'zone-neutral';
+    }
+
+    function renderCrisisBar(metrics) {
+      const bar = document.getElementById('crisisBar');
+      if (!bar) return;
+      const crisis = (metrics || []).filter((m) => m.group === 'crisis');
+      if (crisis.length === 0) {
+        bar.className = 'crisis-bar';
+        bar.innerHTML = '';
+        return;
+      }
+
+      const valid = crisis.filter((m) => m.alert_level);
+      const red = valid.filter((m) => m.alert_level === 'red').length;
+      const yellow = valid.filter((m) => m.alert_level === 'yellow').length;
+      const green = valid.filter((m) => m.alert_level === 'green').length;
+
+      let overallLevel = 'green';
+      let overallText = '🟢 平稳期';
+      if (red >= 2) {
+        overallLevel = 'red';
+        overallText = '🔴 系统性危机预警';
+      } else if (red === 1 || yellow >= 2) {
+        overallLevel = 'yellow';
+        overallText = '🟡 风险积聚期';
+      }
+
+      const chipsHtml = crisis.map((m) => {
+        const lvl = m.alert_level;
+        const dot = lvl === 'red' ? '🔴' : (lvl === 'yellow' ? '🟡' : (lvl === 'green' ? '🟢' : '⚪'));
+        const cls = lvl === 'red' ? 'chip-red' : (lvl === 'yellow' ? 'chip-yellow' : '');
+        return `<button class="crisis-chip ${cls}" onclick="focusMetric('${esc(m.id)}')" title="${esc(m.alert_reason || m.error || '')}">${dot} ${esc(m.name)}</button>`;
+      }).join('');
+
+      bar.className = `crisis-bar visible level-${overallLevel}`;
+      bar.innerHTML = `
+        <div class="crisis-left">
+          <span class="crisis-status">金融危机预警：${overallText}</span>
+          <span class="crisis-counts mono">${red} 红 · ${yellow} 黄 · ${green} 绿</span>
+          <span class="crisis-rule">（0红且≤1黄=平稳 · 1红或≥2黄=风险积聚 · ≥2红=系统性预警）</span>
+        </div>
+        <div class="crisis-chips">${chipsHtml}</div>
+      `;
+    }
+
+    function focusMetric(id) {
+      const metrics = (state.snapshot && state.snapshot.metrics) || [];
+      const target = metrics.find((m) => m.id === id);
+      if (!target) return;
+      if (state.category !== 'all' && target.category !== state.category) {
+        state.category = 'all';
+      }
+      state.expandedIds.add(id);
+      render();
+      const row = document.getElementById('row-' + id);
+      if (row) {
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     }
 
     function destroyAllCharts() {
@@ -892,7 +1060,7 @@
           ${staleHtml}
           <div class="status-banner">
             <div>
-              <strong>当前读数诊断：</strong>${esc(activeGuide.threshold_label || zoneLabel(m))} — ${esc(activeGuide.action || activeGuide.meaning || '')}
+              <strong>当前读数诊断：</strong>${esc(m.alert_label || activeGuide.threshold_label || zoneLabel(m))}${m.alert_reason ? `（${esc(m.alert_reason)}）` : ''} — ${esc(activeGuide.action || activeGuide.meaning || '')}
             </div>
             <div class="mono" style="font-size:11.5px; color:var(--text-muted);">
               10Y中位数 ${fmtVal(st.median_10y, dec, m.unit)} · 10Y区间 [${fmtVal(st.min_10y, dec, m.unit)} ~ ${fmtVal(st.max_10y, dec, m.unit)}] · 月变动 ${fmtDelta(lat.chg_1m, dec, m.unit)}
@@ -1021,6 +1189,14 @@
       if (meta.pe !== undefined) parts.push(`PE ${Number(meta.pe).toFixed(2)}x`);
       if (meta.us10y !== undefined) parts.push(`美债10Y ${Number(meta.us10y).toFixed(2)}%`);
       if (meta.cn10y !== undefined) parts.push(`中债10Y ${Number(meta.cn10y).toFixed(2)}%`);
+      if (meta.cpf3m !== undefined) parts.push(`商票 ${Number(meta.cpf3m).toFixed(2)}%`);
+      if (meta.dgs3mo !== undefined) parts.push(`3M美债 ${Number(meta.dgs3mo).toFixed(2)}%`);
+      if (meta.stlfsi4 !== undefined) parts.push(`压力指数 ${Number(meta.stlfsi4).toFixed(2)}`);
+      if (meta.hy_oas !== undefined) parts.push(`垃圾债OAS ${Number(meta.hy_oas).toFixed(2)}%`);
+      if (meta.interest_b !== undefined) parts.push(`利息 $${Number(meta.interest_b).toLocaleString('en-US', { maximumFractionDigits: 0 })}B`);
+      if (meta.receipts_b !== undefined) parts.push(`税收 $${Number(meta.receipts_b).toLocaleString('en-US', { maximumFractionDigits: 0 })}B`);
+      if (meta.cre_rate !== undefined) parts.push(`拖欠率 ${Number(meta.cre_rate).toFixed(2)}%`);
+      if (meta.kre_dd_30d !== undefined) parts.push(`KRE 30日回撤 -${Number(meta.kre_dd_30d).toFixed(1)}%`);
       return parts.join(' · ');
     }
 
@@ -1176,6 +1352,7 @@
         return;
       }
 
+      renderCrisisBar(snap.metrics);
       renderCategoryPills(snap.metrics);
       const metrics = getVisibleMetrics();
 
@@ -1195,16 +1372,18 @@
         const st = m.stats || {};
         const dec = m.decimals != null ? m.decimals : 2;
         const unit = m.unit || '';
-        const chg = lat.chg_1w;
+        const isQuarterly = m.frequency === '季频';
+        const chg = isQuarterly ? lat.chg_prev : lat.chg_1w;
         const deltaCls = chg > 0 ? 'delta-pos' : (chg < 0 ? 'delta-neg' : '');
         const pct = st.pct_10y != null ? Number(st.pct_10y) : null;
         const compSummary = (lat.components && lat.components.summary) || '—';
+        const freqBadge = isQuarterly ? '<span class="freq-tag">季频</span>' : '';
 
         if (m.status === 'error' && !lat.date) {
           return `
-            <tr class="metric-row ${isOpen ? 'expanded' : ''}" onclick="toggleRow('${esc(m.id)}')">
+            <tr id="row-${esc(m.id)}" class="metric-row ${isOpen ? 'expanded' : ''}" onclick="toggleRow('${esc(m.id)}')">
               <td>
-                <div class="metric-name">${esc(m.name)} <span class="metric-cat-tag">${esc(m.category)}</span></div>
+                <div class="metric-name">${esc(m.name)} <span class="metric-cat-tag">${esc(m.category)}</span>${freqBadge}</div>
                 <div class="metric-oneliner">${esc((m.guide && m.guide.one_liner) || '')}</div>
               </td>
               <td class="mono val-main">—</td>
@@ -1214,17 +1393,18 @@
               <td class="comp-summary">${esc(m.error || '源站暂不可用')}</td>
               <td style="text-align:right;"><span class="chevron">▾</span></td>
             </tr>
+            ${isOpen ? `<tr class="drawer-row"><td colspan="7">${buildDrawerHtml(m)}</td></tr>` : ''}
           `;
         }
 
         return `
-          <tr class="metric-row ${isOpen ? 'expanded' : ''}" onclick="toggleRow('${esc(m.id)}')">
+          <tr id="row-${esc(m.id)}" class="metric-row ${isOpen ? 'expanded' : ''}" onclick="toggleRow('${esc(m.id)}')">
             <td>
-              <div class="metric-name">${esc(m.name)} <span class="metric-cat-tag">${esc(m.category)}</span></div>
+              <div class="metric-name">${esc(m.name)} <span class="metric-cat-tag">${esc(m.category)}</span>${freqBadge}</div>
               <div class="metric-oneliner">${esc((m.guide && m.guide.one_liner) || '')}</div>
             </td>
             <td class="mono val-main">${fmtVal(lat.value, dec, unit)}</td>
-            <td class="mono delta-val ${deltaCls}">${fmtDelta(chg, dec, unit)}</td>
+            <td class="mono delta-val ${deltaCls}">${fmtDelta(chg, dec, unit)}${isQuarterly && chg != null ? '<span class="chg-tag">季</span>' : ''}</td>
             <td>
               <div class="pct-wrap">
                 <div class="pct-top mono"><span>${pct !== null ? pct.toFixed(1) + '%' : '—'}</span><span style="color:var(--text-dim);">10Y</span></div>
@@ -1252,9 +1432,9 @@
               <tr>
                 <th>监控指标与大白话含义</th>
                 <th>最新值</th>
-                <th>周变动 (WoW)</th>
+                <th>周 / 季变动</th>
                 <th>10年历史分位</th>
-                <th>当前位置</th>
+                <th>当前位置 / 信号</th>
                 <th>构成拆解与日期</th>
                 <th style="width:36px;"></th>
               </tr>

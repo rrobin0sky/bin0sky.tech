@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import bisect
+import csv
 import datetime as dt
+import io
 import json
 import statistics
 import time
@@ -199,6 +201,94 @@ def fetch_eastmoney_treasury_10y(
     return cn10y, us10y
 
 
+def fetch_eastmoney_us_10y2y_spread(
+    pages: int = 12, min_date: str = "2002-01-01"
+) -> dict[str, float]:
+    """Fetch US 10Y-2Y Treasury spread (%) from Eastmoney RPTA_WEB_TREASURYYIELD (EMG01339436)."""
+    spread_map: dict[str, float] = {}
+    for page in range(1, pages + 1):
+        url = (
+            "https://datacenter-web.eastmoney.com/api/data/v1/get"
+            "?reportName=RPTA_WEB_TREASURYYIELD"
+            "&columns=SOLAR_DATE,EMG01339436"
+            "&sortColumns=SOLAR_DATE&sortTypes=-1"
+            f"&pageSize=500&pageNumber={page}"
+        )
+        payload = http_get_json(url)
+        result = payload.get("result") or {}
+        rows = result.get("data") or []
+        if not rows:
+            break
+        oldest_on_page = None
+        for row in rows:
+            raw_date = str(row.get("SOLAR_DATE") or "")[:10]
+            if len(raw_date) != 10:
+                continue
+            oldest_on_page = raw_date
+            val = row.get("EMG01339436")
+            if val is not None:
+                try:
+                    spread_map[raw_date] = float(val)
+                except (TypeError, ValueError):
+                    pass
+        if oldest_on_page and oldest_on_page < min_date:
+            break
+        total_pages = int(result.get("pages") or 1)
+        if page >= total_pages:
+            break
+    return spread_map
+
+
+def fetch_fred_csv(
+    series_id: str, start_date: str = "1986-01-01", timeout: int = 20, retries: int = 3
+) -> dict[str, float]:
+    """Fetch historical time series from FRED public CSV endpoint."""
+    url = (
+        f"https://fred.stlouisfed.org/graph/fredgraph.csv"
+        f"?id={urllib.parse.quote(series_id)}&cosd={urllib.parse.quote(start_date)}"
+    )
+    last_err: Exception | None = None
+    raw_csv = ""
+    for attempt in range(retries):
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "text/csv,text/plain,*/*",
+                "Connection": "close",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw_csv = resp.read().decode("utf-8", errors="replace")
+                if raw_csv and "," in raw_csv:
+                    break
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+            if attempt < retries - 1:
+                time.sleep(1.5 * (2**attempt))
+    if not raw_csv or "," not in raw_csv:
+        raise RuntimeError(f"FRED CSV failed for {series_id}: {last_err}")
+
+    out: dict[str, float] = {}
+    reader = csv.reader(io.StringIO(raw_csv))
+    header = next(reader, None)
+    if not header:
+        return out
+    for row in reader:
+        if len(row) < 2:
+            continue
+        date_str = row[0].strip()
+        val_str = row[1].strip()
+        if len(date_str) != 10 or not val_str or val_str == ".":
+            continue
+        try:
+            out[date_str] = float(val_str)
+        except ValueError:
+            continue
+    return out
+
+
 def fetch_csindex_pe(index_code: str = "000300", start_date: str = "20160101") -> dict[str, dict[str, float]]:
     """Fetch official index PE-TTM ('peg') and close from China Securities Index (CSIndex)."""
     end_date = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime("%Y%m%d")
@@ -346,6 +436,7 @@ def build_metric_payload(
     records: list[tuple[str, float, dict[str, Any]]],
     backfill: bool = False,
     baseline_records: list[tuple[str, float, dict[str, Any]]] | None = None,
+    alert_info: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Build compact dashboard metric object and D1 point rows from aligned historical records."""
     if not records:
@@ -364,12 +455,17 @@ def build_metric_payload(
     latest_date_str, latest_val, latest_meta = records[-1]
     latest_date = dt.date.fromisoformat(latest_date_str)
     decimals = int(config.get("decimals", 2))
+    frequency = config.get("frequency", "日频")
+    group = config.get("group", "valuation")
 
     val_1w = _find_prev_value(records, latest_date - dt.timedelta(days=7), max_lookback_days=10)
     val_1m = _find_prev_value(records, latest_date - dt.timedelta(days=30), max_lookback_days=14)
+    val_prev = full_records[-2][1] if len(full_records) >= 2 else None
 
     chg_1w = round(latest_val - val_1w, 4) if val_1w is not None else None
     chg_1m = round(latest_val - val_1m, 4) if val_1m is not None else None
+    chg_prev = round(latest_val - val_prev, 4) if val_prev is not None else None
+    chg_label = "较上季" if frequency == "季频" else "周变动"
 
     cutoff_5y = (latest_date - dt.timedelta(days=1826)).isoformat()
     cutoff_10y = (latest_date - dt.timedelta(days=3652)).isoformat()
@@ -446,6 +542,8 @@ def build_metric_payload(
         "id": config["id"],
         "name": config["name"],
         "category": config["category"],
+        "group": group,
+        "frequency": frequency,
         "formula": config["formula"],
         "unit": config["unit"],
         "decimals": decimals,
@@ -455,6 +553,8 @@ def build_metric_payload(
             "value": round(latest_val, 4),
             "chg_1w": chg_1w,
             "chg_1m": chg_1m,
+            "chg_prev": chg_prev,
+            "chg_label": chg_label,
             "components": latest_meta,
         },
         "stats": {
@@ -478,4 +578,8 @@ def build_metric_payload(
         "guide": config["guide"],
         "series": series,
     }
+    if alert_info:
+        metric_obj["alert_level"] = alert_info.get("level")
+        metric_obj["alert_label"] = alert_info.get("label")
+        metric_obj["alert_reason"] = alert_info.get("reason")
     return metric_obj, points_for_db
