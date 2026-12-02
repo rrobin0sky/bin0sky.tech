@@ -1,0 +1,39 @@
+name: Macro Signal Monitor Sync
+
+on:
+  schedule:
+    # Beijing 17:00 Mon-Fri (after A-share & CN bond market close)
+    - cron: '0 9 * * 1-5'
+    # Beijing 06:00 Tue-Sat (after US equities & Gold close)
+    - cron: '0 22 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: 'Backfill full 10-year historical points into D1'
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Collect & push macro signals
+        env:
+          MACRO_INGEST_URL: https://bin0sky.tech/api/macro/ingest
+          MACRO_INGEST_TOKEN: ${{ secrets.MACRO_INGEST_TOKEN }}
+        run: |
+          if [ "${{ inputs.backfill }}" = "true" ]; then
+            python3 scripts/macro/sync.py --backfill --push
+          else
+            python3 scripts/macro/sync.py --push
+          fi

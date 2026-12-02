@@ -18,6 +18,7 @@
 | **09 AI 提示词工程 SOP**| `bin0sky.tech/notes/prompt_engineering_sop.html` | `/Antigravity/bin0sky.tech/notes/` | `rrobin0sky/bin0sky.tech` | 📑 交互研报 NOTES |
 | **10 破位基金 12 周追踪**| `bin0sky.tech/notes/breakdown_fund_12weeks_2026.html` | `/Antigravity/bin0sky.tech/notes/` | `rrobin0sky/bin0sky.tech` | 📑 交互研报 NOTES |
 | **11 超跌反转 13 周全景**| `bin0sky.tech/notes/fund_reversal_13weeks_2026.html` | `/Antigravity/bin0sky.tech/notes/` | `rrobin0sky/bin0sky.tech` | 📑 交互研报 NOTES |
+| **12 宏观信号周检表** | `bin0sky.tech/macro-monitor` | `/Antigravity/bin0sky.tech/labs/` | `rrobin0sky/bin0sky.tech` | 🧪 受控实验 LABS |
 
 ---
 
@@ -45,6 +46,8 @@
   npx wrangler secret put JWT_SECRET
   # 统一 AI 网关（全站内置 DeepSeek 免配引擎，必需）
   npx wrangler secret put DEEPSEEK_API_KEY
+  # 宏观信号周检表定时写入凭证（用于 GitHub Actions POST /api/macro/ingest）
+  npx wrangler secret put MACRO_INGEST_TOKEN
   # 可选：自定义管理员静默白名单与应急初始化密钥
   npx wrangler secret put ADMIN_USERNAMES
   npx wrangler secret put ADMIN_EMAILS

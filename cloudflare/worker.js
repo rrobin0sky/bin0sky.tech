@@ -11,6 +11,7 @@
 
 const ALL_SCOPES = [
   'labs:golden_goose',
+  'labs:macro_monitor',
   'netbom:cost_view',
   'netbom:publish',
   'ambient:vip',
@@ -39,6 +40,9 @@ export default {
     if (pathname.startsWith('/api/ai/')) {
       return handleAiApi(request, env);
     }
+    if (pathname.startsWith('/api/macro/')) {
+      return handleMacroApi(request, env);
+    }
 
     // Archived route redirect: /teacher -> / (302)
     const cleanPath = pathname.replace(/\/+$/, '');
@@ -65,6 +69,8 @@ export default {
       '/prompt-sop': '#/prompt-sop',
       '/cycle-13w': '#/cycle-13w',
       '/breakdown-12w': '#/breakdown-12w',
+      '/macro-monitor': '#/macro-monitor',
+      '/macro': '#/macro-monitor',
     };
 
     if (hashRoutes[cleanPath]) {
@@ -79,6 +85,13 @@ export default {
     if (decodedPath.includes('golden_goose')) {
       const user = await authenticateRequest(request, env);
       if (!requireScope(user, 'labs:golden_goose')) {
+        const redirectTarget = encodeURIComponent(`${pathname}${search}`);
+        return Response.redirect(`${url.origin}/#login?redirect_uri=${redirectTarget}`, 302);
+      }
+    }
+    if (decodedPath.includes('macro_monitor')) {
+      const user = await authenticateRequest(request, env);
+      if (!requireScope(user, 'labs:macro_monitor')) {
         const redirectTarget = encodeURIComponent(`${pathname}${search}`);
         return Response.redirect(`${url.origin}/#login?redirect_uri=${redirectTarget}`, 302);
       }
@@ -1841,5 +1854,200 @@ async function handleAiApi(request, env) {
     return jsonResponse(corsHeaders, { error: 'Not Found' }, 404);
   } catch (err) {
     return jsonResponse(corsHeaders, { error: { message: 'AI Gateway Error: ' + err.message } }, 500);
+  }
+}
+
+function constantTimeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const enc = new TextEncoder();
+  const bufA = enc.encode(a);
+  const bufB = enc.encode(b);
+  if (bufA.length !== bufB.length) return false;
+  let diff = 0;
+  for (let i = 0; i < bufA.length; i++) {
+    diff |= bufA[i] ^ bufB[i];
+  }
+  return diff === 0;
+}
+
+const MACRO_KV_KEY = 'macro:dashboard:v1';
+const MACRO_D1_KEY = 'dashboard_v1';
+
+async function loadMacroSnapshot(env) {
+  if (env && env.TEACHER_KV) {
+    try {
+      const cached = await env.TEACHER_KV.get(MACRO_KV_KEY, 'json');
+      if (cached && typeof cached === 'object') {
+        return cached;
+      }
+    } catch (e) {}
+  }
+
+  if (env && env.DB) {
+    const row = await env.DB
+      .prepare('SELECT payload_json, updated_at FROM macro_snapshots WHERE key = ?')
+      .bind(MACRO_D1_KEY)
+      .first();
+    if (row && row.payload_json) {
+      try {
+        const parsed = JSON.parse(row.payload_json);
+        if (env.TEACHER_KV) {
+          await env.TEACHER_KV.put(MACRO_KV_KEY, row.payload_json).catch(() => {});
+        }
+        return parsed;
+      } catch (e) {}
+    }
+  }
+  return null;
+}
+
+function mergeMacroSnapshots(prevSnapshot, nextSnapshot, mode) {
+  const prevMetrics = Array.isArray(prevSnapshot && prevSnapshot.metrics) ? prevSnapshot.metrics : [];
+  const prevMap = new Map(prevMetrics.map((m) => [m.id, m]));
+  const incomingMetrics = Array.isArray(nextSnapshot && nextSnapshot.metrics) ? nextSnapshot.metrics : [];
+  const seenIds = new Set();
+
+  const mergedMetrics = incomingMetrics.map((item) => {
+    seenIds.add(item.id);
+    const prev = prevMap.get(item.id);
+    if (item && item.status === 'error' && prev && prev.latest) {
+      return {
+        ...prev,
+        ...item,
+        latest: prev.latest,
+        stats: prev.stats || item.stats,
+        zone_state: prev.zone_state || item.zone_state,
+        series: Array.isArray(prev.series) && prev.series.length > 0 ? prev.series : (item.series || []),
+        status: 'stale',
+        error: item.error || '采集临时异常，已保留上次有效数据',
+        stale_since: prev.stale_since || (prev.latest && prev.latest.date) || null,
+      };
+    }
+    return item;
+  });
+
+  if (mode === 'merge') {
+    for (const prev of prevMetrics) {
+      if (!seenIds.has(prev.id)) {
+        mergedMetrics.push(prev);
+      }
+    }
+  }
+
+  return {
+    ...nextSnapshot,
+    metrics: mergedMetrics,
+  };
+}
+
+async function handleMacroApi(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '');
+  const corsHeaders = getAuthCorsHeaders(request);
+
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  const hasDB = !!(env && env.DB);
+  const hasKV = !!(env && env.TEACHER_KV);
+
+  try {
+    if (path === '/api/macro/dashboard' && request.method === 'GET') {
+      const user = await authenticateRequest(request, env);
+      if (!user) {
+        return jsonResponse(corsHeaders, { error: '请先登录以访问宏观信号周检表', needAuth: true }, 401);
+      }
+      if (!requireScope(user, 'labs:macro_monitor')) {
+        return jsonResponse(corsHeaders, { error: '当前账号无宏观监控实验室权限 (labs:macro_monitor)', forbidden: true }, 403);
+      }
+
+      const data = await loadMacroSnapshot(env);
+      const extraHeaders = new Headers();
+      extraHeaders.set('Cache-Control', 'private, no-cache');
+      return jsonResponse(corsHeaders, { success: true, data: data || null }, 200, extraHeaders);
+    }
+
+    if (path === '/api/macro/ingest' && request.method === 'POST') {
+      const authHeader = request.headers.get('Authorization') || '';
+      const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+      const bearerToken = bearerMatch ? bearerMatch[1].trim() : '';
+      const expectedToken = env && typeof env.MACRO_INGEST_TOKEN === 'string' ? env.MACRO_INGEST_TOKEN.trim() : '';
+
+      let authorized = false;
+      if (expectedToken && bearerToken && constantTimeEqual(bearerToken, expectedToken)) {
+        authorized = true;
+      } else {
+        const user = await authenticateRequest(request, env);
+        if (user && user.role === 'admin') {
+          authorized = true;
+        }
+      }
+
+      if (!authorized) {
+        return jsonResponse(corsHeaders, { error: '未授权的宏观数据写入请求' }, 401);
+      }
+
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object') {
+        return jsonResponse(corsHeaders, { error: '请求体必须为有效 JSON' }, 400);
+      }
+
+      const now = Date.now();
+      let upsertedPoints = 0;
+
+      if (Array.isArray(body.points) && body.points.length > 0) {
+        if (!hasDB) {
+          return jsonResponse(corsHeaders, { error: 'D1 数据库未绑定' }, 503);
+        }
+        const stmt = env.DB.prepare(
+          'INSERT INTO macro_metric_points (metric_id, date, value, meta_json, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(metric_id, date) DO UPDATE SET value=excluded.value, meta_json=excluded.meta_json, updated_at=excluded.updated_at'
+        );
+        const validPoints = body.points.filter(
+          (pt) => pt && typeof pt.metric_id === 'string' && typeof pt.date === 'string' && Number.isFinite(Number(pt.value))
+        );
+        for (let i = 0; i < validPoints.length; i += 100) {
+          const chunk = validPoints.slice(i, i + 100);
+          const stmts = chunk.map((pt) => {
+            const metaStr = typeof pt.meta === 'string' ? pt.meta : JSON.stringify(pt.meta || {});
+            return stmt.bind(pt.metric_id, pt.date, Number(pt.value), metaStr, now);
+          });
+          await env.DB.batch(stmts);
+          upsertedPoints += chunk.length;
+        }
+      }
+
+      let metricsCount = 0;
+      if (body.snapshot && typeof body.snapshot === 'object' && Array.isArray(body.snapshot.metrics)) {
+        const prevSnapshot = await loadMacroSnapshot(env);
+        const merged = mergeMacroSnapshots(prevSnapshot, body.snapshot, body.mode || 'replace');
+        merged.server_updated_at = new Date(now).toISOString();
+        const serialized = JSON.stringify(merged);
+        metricsCount = merged.metrics.length;
+
+        if (hasDB) {
+          await env.DB
+            .prepare(
+              'INSERT INTO macro_snapshots (key, payload_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET payload_json=excluded.payload_json, updated_at=excluded.updated_at'
+            )
+            .bind(MACRO_D1_KEY, serialized, now)
+            .run();
+        }
+        if (hasKV) {
+          await env.TEACHER_KV.put(MACRO_KV_KEY, serialized);
+        }
+      }
+
+      return jsonResponse(corsHeaders, {
+        success: true,
+        upsertedPoints,
+        metricsCount,
+        updatedAt: now,
+      });
+    }
+
+    return jsonResponse(corsHeaders, { error: 'Not Found' }, 404);
+  } catch (err) {
+    return jsonResponse(corsHeaders, { error: 'Macro API Error: ' + err.message }, 500);
   }
 }

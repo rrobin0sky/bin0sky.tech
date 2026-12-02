@@ -175,7 +175,7 @@
     .linear-mega-item {
       display: block;
       width: 100%;
-      padding: 10px 12px;
+      padding: 11px 13px;
       border-radius: 8px;
       transition: background-color 0.16s cubic-bezier(0.16, 1, 0.3, 1);
       cursor: pointer;
@@ -395,96 +395,110 @@
       </div>
 
       <!-- Obsidian Mega-Menu Popover Shell -->
-      <div id="navMegaPopover" class="hidden absolute right-5 sm:right-10 top-[58px] w-[calc(100vw-2.5rem)] max-w-[680px] z-50">
+      <div id="navMegaPopover" class="hidden absolute right-5 sm:right-10 top-[58px] w-[calc(100vw-2.5rem)] max-w-[740px] z-50">
         <div class="linear-mega-shell">
           <div class="linear-mega-inner">
 
             <!-- Panel: 器物 · Craft -->
             <div id="megaPanelApps" class="hidden">
               <div class="grid grid-cols-1 md:grid-cols-3">
-                <div class="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-1 p-3">
+                <div class="flex flex-col gap-1 p-3">
                   <button type="button" onclick="closeNavPopover(); loadStage('icon')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]">ArchIcons</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.archicons.desc">云架构与网络拓扑 2.5D 矢量图元</div>
-                  </button>
-                  <button type="button" onclick="closeNavPopover(); loadStage('ppt')" class="linear-mega-item">
-                    <div class="text-[14px] font-medium text-[#F7F8F8]">SlideCraft</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.slidecraft.desc">把灵感静静铺陈成结构化演示文稿</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.archicons.desc">2.5D 云架构与网络拓扑图元</div>
                   </button>
                   <button type="button" onclick="closeNavPopover(); loadStage('console')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]">AIConsole</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.aiconsole.desc">macOS 原生智能终端与根因诊断</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.aiconsole.desc">macOS 原生 AI 终端与诊断</div>
+                  </button>
+                </div>
+                <div class="md:border-l md:border-white/[0.06] flex flex-col gap-1 p-3">
+                  <button type="button" onclick="closeNavPopover(); loadStage('ppt')" class="linear-mega-item">
+                    <div class="text-[14px] font-medium text-[#F7F8F8]">SlideCraft</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.slidecraft.desc">静静铺陈结构化演示文稿</div>
                   </button>
                   <button type="button" onclick="closeNavPopover(); loadStage('bom')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]">NetBOM</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.bom.desc">网络设备选型与清朗物料报价台</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.bom.desc">网络设备选型与清朗报价台</div>
                   </button>
                 </div>
                 <div class="md:border-l md:border-white/[0.06] flex flex-col gap-1 p-3">
                   <button type="button" onclick="closeNavPopover(); loadStage('nettest')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]">NetPath-Lens</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.nettest.desc">端到端链路延迟与抖动透视</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.nettest.desc">端到端链路延迟与抖动透视</div>
                   </button>
                   <button type="button" onclick="closeNavPopover(); loadStage('mdview')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]">MDView</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.mdview.desc">纯粹清朗的 Markdown 阅读写作台</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.mdview.desc">纯粹清朗的 Markdown 写作台</div>
                   </button>
                   <button type="button" onclick="closeNavPopover(); toggleAmbientZen()" class="linear-mega-item sm:hidden">
                     <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="nav.ambient">禅意 4K</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="card.ambient.tag">沉浸式 4K 视觉画廊与声学空间</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="card.ambient.tag">沉浸式 4K 视觉画廊与声学空间</div>
                   </button>
                 </div>
               </div>
-              <div class="px-4 py-2.5 border-t border-white/[0.06] bg-white/[0.015] flex items-center justify-between text-[12.5px]">
-                <span class="text-[var(--text-muted)]"><span class="kbd mr-1.5">⌘K</span><span data-i18n="mega.hint.palette">随时全局搜索直达</span></span>
-                <button type="button" onclick="closeNavPopover(); loadCategoryHub('apps')" class="text-[var(--text-secondary)] hover:text-white transition-colors cursor-pointer" data-i18n="mega.all.apps">查看全部器物 →</button>
+              <div class="px-4 py-3 border-t border-white/[0.06] bg-white/[0.015] flex items-center justify-between text-[12.5px]">
+                <button type="button" onclick="closeNavPopover(); loadStage('mdview')" class="inline-flex items-center gap-2 text-left group cursor-pointer">
+                  <span class="text-[#F7F8F8] font-medium">New</span>
+                  <span class="text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors" data-i18n="mega.new.apps">MDView · 纯粹 Markdown 双栏写作台</span>
+                </button>
+                <button type="button" onclick="closeNavPopover(); loadCategoryHub('apps')" class="text-[var(--text-secondary)] hover:text-white transition-colors cursor-pointer shrink-0 ml-4" data-i18n="mega.all.apps">查看全部器物 →</button>
               </div>
             </div>
 
             <!-- Panel: 长思 · Essays -->
             <div id="megaPanelNotes" class="hidden">
               <div class="grid grid-cols-1 md:grid-cols-3">
-                <div class="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-1 p-3">
+                <div class="flex flex-col gap-1 p-3">
                   <button type="button" onclick="closeNavPopover(); loadStage('population')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="item.population">人口结构变迁</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.population.desc">百年尺度下的人口潮汐动态模型</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.population.desc">百年尺度人口潮汐动态模型</div>
                   </button>
                   <button type="button" onclick="closeNavPopover(); loadStage('fund-cycle')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="item.fund_cycle">公募与产业周期</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.fund_cycle.desc">24 产业赛道估值出清与周期记录</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.fund_cycle.desc">24 产业赛道估值出清记录</div>
                   </button>
+                </div>
+                <div class="md:border-l md:border-white/[0.06] flex flex-col gap-1 p-3">
                   <button type="button" onclick="closeNavPopover(); loadStage('cycle-13w')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="item.cycle_13w">超跌反转 13 周全景</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.cycle_13w.desc">39 赛道与 18 只十年老牌基反转沉淀</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.cycle_13w.desc">39 赛道与十年老牌基反转</div>
                   </button>
                   <button type="button" onclick="closeNavPopover(); loadStage('breakdown-12w')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="item.breakdown_12w">破位基金 12 周追踪</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.breakdown_12w.desc">从产能出清到黄金算力双杀复盘</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.breakdown_12w.desc">产能出清到黄金算力双杀复盘</div>
                   </button>
                 </div>
                 <div class="md:border-l md:border-white/[0.06] flex flex-col gap-1 p-3">
                   <button type="button" onclick="closeNavPopover(); loadStage('fund-breakdown')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="item.breakdown">破位基金透视</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.breakdown.desc">以常识丈量流动性与真实价值</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.breakdown.desc">以常识丈量流动性与真价值</div>
                   </button>
                   <button type="button" onclick="closeNavPopover(); loadStage('prompt-sop')" class="linear-mega-item">
                     <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="item.prompt_sop">AI 提示词工程 SOP</div>
-                    <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="mega.prompt_sop.desc">从底层心法到工业级指令工作台</div>
+                    <div class="text-[12.5px] text-[var(--text-muted)] mt-1 leading-snug" data-i18n="mega.prompt_sop.desc">从心法到工业级指令工作台</div>
                   </button>
                 </div>
               </div>
-              <div class="px-4 py-2.5 border-t border-white/[0.06] bg-white/[0.015] flex items-center justify-between text-[12.5px]">
-                <span class="text-[var(--text-muted)]" data-i18n="mega.hint.notes">跨越周期的观察与商业常识</span>
-                <button type="button" onclick="closeNavPopover(); loadCategoryHub('notes')" class="text-[var(--text-secondary)] hover:text-white transition-colors cursor-pointer" data-i18n="mega.all.notes">查看全部长思 →</button>
+              <div class="px-4 py-3 border-t border-white/[0.06] bg-white/[0.015] flex items-center justify-between text-[12.5px]">
+                <button type="button" onclick="closeNavPopover(); loadStage('cycle-13w')" class="inline-flex items-center gap-2 text-left group cursor-pointer">
+                  <span class="text-[#F7F8F8] font-medium">New</span>
+                  <span class="text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors" data-i18n="mega.new.notes">超跌反转 13 周全景研报已更新</span>
+                </button>
+                <button type="button" onclick="closeNavPopover(); loadCategoryHub('notes')" class="text-[var(--text-secondary)] hover:text-white transition-colors cursor-pointer shrink-0 ml-4" data-i18n="mega.all.notes">查看全部长思 →</button>
               </div>
             </div>
 
             <!-- Panel: 实验 · Sandbox -->
             <div id="megaPanelLabs" class="hidden">
-              <div class="p-3">
-                <button type="button" onclick="closeNavPopover(); loadStage('golden-goose')" class="linear-mega-item">
+              <div class="p-3 flex flex-col gap-1">
+                <button id="megaBtnGoldenGoose" type="button" onclick="closeNavPopover(); loadStage('golden-goose')" class="linear-mega-item hidden">
                   <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="item.golden-goose">金鹅自由实验室</div>
                   <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="card.golden-goose.tag">复利曲线、安全提现率与永续现金流的静默时间推演。</div>
+                </button>
+                <button id="megaBtnMacroMonitor" type="button" onclick="closeNavPopover(); loadStage('macro-monitor')" class="linear-mega-item hidden">
+                  <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="item.macro-monitor">宏观信号周检表</div>
+                  <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="card.macro-monitor.tag">道指/黄金比与中美股债 ERP 自动追踪：看清历史位置与反向盲区。</div>
                 </button>
               </div>
               <div class="px-4 py-2.5 border-t border-white/[0.06] bg-white/[0.015] flex items-center justify-between text-[12.5px]">
@@ -853,6 +867,22 @@
                 </div>
               </div>
 
+              <!-- Macro Signal Monitor Lab (受控展示：仅管理员或 labs:macro_monitor 可见) -->
+              <div id="card-macro-monitor" tabindex="0" onclick="loadStage('macro-monitor')" data-category="labs" class="bento-card hidden group p-5 sm:p-6 flex flex-col justify-between cursor-pointer">
+                <div>
+                  <div class="flex items-center justify-between mb-4">
+                    <div class="w-8 h-8 rounded-[8px] bg-[var(--accent-subtle)] text-[var(--accent-hover)] border border-[var(--border-hairline)] flex items-center justify-center flex-shrink-0 bento-icon">
+                      <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    </div>
+                    <i data-lucide="arrow-up-right" class="w-4 h-4 text-[var(--text-muted)] opacity-0 -translate-x-0.5 translate-y-0.5 group-hover:opacity-80 group-hover:translate-x-0 group-hover:translate-y-0 transition-all duration-300"></i>
+                  </div>
+                  <h3 class="font-semibold text-[16px] text-[var(--text-primary)] tracking-[-0.018em] group-hover:text-[var(--accent-hover)] transition-colors duration-200" data-i18n="item.macro-monitor">宏观信号周检表</h3>
+                  <p class="text-[14px] text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] mt-2 leading-[1.7] transition-colors duration-200" data-i18n="card.macro-monitor.tag">
+                    道指/黄金比与中美股债 ERP 自动追踪：看清历史位置与反向盲区。
+                  </p>
+                </div>
+              </div>
+
             </div>
           </section>
 
@@ -1033,6 +1063,7 @@
       'notes': { title: '深度研报总览', category: 'NOTES', src: null, hash: '#/notes' },
       'labs': { title: '前沿实验总览', category: 'LABS', src: null, hash: '#/labs' },
       'golden-goose': { title: '金鹅自由实验室', category: 'LABS', src: '/labs/golden_goose.html', hash: '#/golden-goose' },
+      'macro-monitor': { title: '宏观信号周检表', category: 'LABS', src: '/labs/macro_monitor.html', hash: '#/macro-monitor' },
       'icon': { title: 'ArchIcons', category: 'APPS', src: 'https://icon.bin0sky.tech', hash: '#/icon' },
       'ppt': { title: 'SlideCraft', category: 'APPS', src: 'https://ppt.bin0sky.tech', hash: '#/ppt' },
       'console': { title: 'AIConsole', category: 'APPS', src: 'https://console.bin0sky.tech', hash: '#/console' },
@@ -1069,18 +1100,20 @@
         'nav.labs': '实验室',
         'nav.ambient': '禅意 4K',
         'nav.overview': '总览看板',
-        'mega.archicons.desc': '云架构与网络拓扑 2.5D 矢量图元',
-        'mega.slidecraft.desc': '把灵感静静铺陈成结构化演示文稿',
-        'mega.aiconsole.desc': 'macOS 原生智能终端与根因诊断',
-        'mega.bom.desc': '网络设备选型与清朗物料报价台',
+        'mega.archicons.desc': '2.5D 云架构与网络拓扑图元',
+        'mega.slidecraft.desc': '静静铺陈结构化演示文稿',
+        'mega.aiconsole.desc': 'macOS 原生 AI 终端与诊断',
+        'mega.bom.desc': '网络设备选型与清朗报价台',
         'mega.nettest.desc': '端到端链路延迟与抖动透视',
-        'mega.mdview.desc': '纯粹清朗的 Markdown 阅读写作台',
-        'mega.population.desc': '百年尺度下的人口潮汐动态模型',
-        'mega.fund_cycle.desc': '24 产业赛道估值出清与周期记录',
-        'mega.breakdown.desc': '以常识丈量流动性与真实价值',
-        'mega.prompt_sop.desc': '从底层心法到工业级指令工作台',
-        'mega.cycle_13w.desc': '39 赛道与 18 只十年老牌基反转沉淀',
-        'mega.breakdown_12w.desc': '从产能出清到黄金算力双杀复盘',
+        'mega.mdview.desc': '纯粹清朗的 Markdown 写作台',
+        'mega.population.desc': '百年尺度人口潮汐动态模型',
+        'mega.fund_cycle.desc': '24 产业赛道估值出清记录',
+        'mega.breakdown.desc': '以常识丈量流动性与真价值',
+        'mega.prompt_sop.desc': '从心法到工业级指令工作台',
+        'mega.cycle_13w.desc': '39 赛道与十年老牌基反转',
+        'mega.breakdown_12w.desc': '产能出清到黄金算力双杀复盘',
+        'mega.new.apps': 'MDView · 纯粹 Markdown 双栏写作台',
+        'mega.new.notes': '超跌反转 13 周全景研报已更新',
         'mega.hint.palette': '随时全局搜索直达',
         'mega.hint.notes': '跨越周期的观察与商业常识',
         'mega.hint.labs': '受控访问的推演空间',
@@ -1096,6 +1129,8 @@
         'item.breakdown_12w': '破位基金 12 周追踪',
         'item.golden-goose': '金鹅自由实验室',
         'card.golden-goose.tag': '复利曲线、安全提现率与永续现金流的静默时间推演。',
+        'item.macro-monitor': '宏观信号周检表',
+        'card.macro-monitor.tag': '道指/黄金比与中美股债 ERP 自动追踪：看清历史位置与反向盲区。',
         'card.archicons.tag': '将复杂云网拓扑收拢为一目了然的 2.5D 矢量图元。',
         'card.slidecraft.tag': '把零散灵感静静铺陈成结构清晰的演示文稿。',
         'card.aiconsole.tag': '伴随 macOS 呼吸的原生 AI 终端，温和抚平晦涩报错。',
@@ -1158,6 +1193,8 @@
         'mega.prompt_sop.desc': 'From mental models to industrial prompt workbench',
         'mega.cycle_13w.desc': '39 sectors & 18 veteran 10Y+ funds turnaround',
         'mega.breakdown_12w.desc': '12-week tracker from capacity clearing to gold/AI drawdown',
+        'mega.new.apps': 'MDView · Minimalist split Markdown studio',
+        'mega.new.notes': '13-week sector & fund turnaround report updated',
         'mega.hint.palette': 'Jump anywhere quickly',
         'mega.hint.notes': 'Long-horizon market & demographic notes',
         'mega.hint.labs': 'Controlled simulation environment',
@@ -1173,6 +1210,8 @@
         'item.breakdown_12w': 'Breakdown Funds (12W)',
         'item.golden-goose': 'Golden Goose Lab',
         'card.golden-goose.tag': 'Quiet long-horizon projections of compounding, safe withdrawal, and cashflow.',
+        'item.macro-monitor': 'Macro Signal Monitor',
+        'card.macro-monitor.tag': 'Auto-updated Dow/Gold ratio and US/CN ERP with historical context and anti-thesis notes.',
         'card.archicons.tag': 'Distilling complex cloud and network topologies into crisp 2.5D vector icons.',
         'card.slidecraft.tag': 'Turning scattered thoughts into calm, structured technical presentations.',
         'card.aiconsole.tag': 'A native macOS terminal with quiet intelligence for tracing root causes.',
@@ -1247,7 +1286,9 @@
 
     function filterOverview(category, updateHash = true) {
       const canAccessGoldenGoose = hasScope('labs:golden_goose');
-      if (category === 'labs' && !canAccessGoldenGoose) {
+      const canAccessMacroMonitor = hasScope('labs:macro_monitor');
+      const canAccessAnyLab = canAccessGoldenGoose || canAccessMacroMonitor;
+      if (category === 'labs' && !canAccessAnyLab) {
         category = 'all';
       }
       currentCategoryFilter = category;
@@ -1273,13 +1314,17 @@
         secNotes.classList.toggle('mt-12', category === 'all');
       }
       if (secLabs) {
-        secLabs.classList.toggle('hidden', !canAccessGoldenGoose || (category !== 'all' && category !== 'labs'));
+        secLabs.classList.toggle('hidden', !canAccessAnyLab || (category !== 'all' && category !== 'labs'));
         secLabs.classList.toggle('mt-12', category === 'all');
       }
 
-      // Filter cards (preserve hidden state on golden-goose when lacking scope)
+      // Filter cards (preserve hidden state on controlled labs when lacking scope)
       document.querySelectorAll('.bento-card').forEach(card => {
         if (card.id === 'card-golden-goose' && !canAccessGoldenGoose) {
+          card.style.display = 'none';
+          return;
+        }
+        if (card.id === 'card-macro-monitor' && !canAccessMacroMonitor) {
           card.style.display = 'none';
           return;
         }
@@ -1469,6 +1514,14 @@
         return;
       }
 
+      // 宏观信号周检表：需管理员或 labs:macro_monitor 权限
+      if (key === 'macro-monitor' && !hasScope('labs:macro_monitor')) {
+        pendingStageAfterLogin = 'macro-monitor';
+        const isZh = (document.documentElement.getAttribute('lang') || 'zh').startsWith('zh');
+        openLoginModal(isZh ? '「宏观信号周检表」需授权访问，请先登录已授权账号' : 'Macro Signal Monitor requires authorization. Please login first.');
+        return;
+      }
+
       const stage = STAGES[key] || STAGES['overview'];
       const viewOverview = document.getElementById('stageOverview');
       const viewFrame = document.getElementById('stageFrameContainer');
@@ -1624,7 +1677,8 @@
       'prompt-sop': 'item.prompt_sop',
       'cycle-13w': 'item.cycle_13w',
       'breakdown-12w': 'item.breakdown_12w',
-      'golden-goose': 'item.golden-goose'
+      'golden-goose': 'item.golden-goose',
+      'macro-monitor': 'item.macro-monitor'
     };
 
     function updateBreadcrumb(category, stageKey) {
@@ -1851,6 +1905,8 @@
       const isAdmin = checkIsAdmin();
       const isLogged = checkIsLoggedIn();
       const canGoldenGoose = hasScope('labs:golden_goose');
+      const canMacroMonitor = hasScope('labs:macro_monitor');
+      const canAnyLab = canGoldenGoose || canMacroMonitor;
       const isZh = (document.documentElement.getAttribute('lang') || 'zh').startsWith('zh');
       
       // 1. Auth Button
@@ -1879,11 +1935,16 @@
         }
       }
 
-      // 2. 金鹅入口受控展示 (管理员或 labs:golden_goose 权限可见)
+      // 2. 受控实验入口展示 (管理员或对应 labs:* 权限可见)
       const navTriggerLabs = document.getElementById('navTriggerLabs');
       if (navTriggerLabs) {
-        navTriggerLabs.classList.toggle('hidden', !canGoldenGoose);
+        navTriggerLabs.classList.toggle('hidden', !canAnyLab);
       }
+
+      const megaGolden = document.getElementById('megaBtnGoldenGoose');
+      if (megaGolden) megaGolden.classList.toggle('hidden', !canGoldenGoose);
+      const megaMacro = document.getElementById('megaBtnMacroMonitor');
+      if (megaMacro) megaMacro.classList.toggle('hidden', !canMacroMonitor);
 
       const cardGolden = document.getElementById('card-golden-goose');
       if (cardGolden) {
@@ -1898,19 +1959,32 @@
         }
       }
 
+      const cardMacro = document.getElementById('card-macro-monitor');
+      if (cardMacro) {
+        if (canMacroMonitor) {
+          cardMacro.classList.remove('hidden');
+          if (currentCategoryFilter === 'all' || currentCategoryFilter === 'labs') {
+            cardMacro.style.display = '';
+          }
+        } else {
+          cardMacro.classList.add('hidden');
+          cardMacro.style.display = 'none';
+        }
+      }
+
       const tabLabsBtn = document.querySelector('#overviewFilterBar button[data-cat="labs"]');
       if (tabLabsBtn) {
-        tabLabsBtn.classList.toggle('hidden', !canGoldenGoose);
+        tabLabsBtn.classList.toggle('hidden', !canAnyLab);
       }
 
       const secLabs = document.getElementById('section-labs');
       if (secLabs) {
-        const showLabs = canGoldenGoose && (currentCategoryFilter === 'all' || currentCategoryFilter === 'labs');
+        const showLabs = canAnyLab && (currentCategoryFilter === 'all' || currentCategoryFilter === 'labs');
         secLabs.classList.toggle('hidden', !showLabs);
         secLabs.classList.toggle('mt-12', currentCategoryFilter === 'all');
       }
 
-      if (!canGoldenGoose && currentCategoryFilter === 'labs') {
+      if (!canAnyLab && currentCategoryFilter === 'labs') {
         filterOverview('all', false);
       }
 
@@ -2097,10 +2171,17 @@
       } catch (e) {}
       updateAuthUI();
 
-      // 如果当前正处于金鹅页面，退出登录后返回 overview
+      // 如果当前正处于受控实验页面，退出登录后返回 overview
       const iframe = document.getElementById('stageIframe');
       const curKey = iframe ? iframe.getAttribute('data-key') : null;
-      if (curKey === 'golden-goose' || location.hash.includes('golden-goose') || location.hash.includes('goose')) {
+      if (
+        curKey === 'golden-goose' ||
+        curKey === 'macro-monitor' ||
+        location.hash.includes('golden-goose') ||
+        location.hash.includes('goose') ||
+        location.hash.includes('macro-monitor') ||
+        location.hash.includes('macro')
+      ) {
         loadStage('overview');
       }
     }
@@ -2531,6 +2612,10 @@
       if (hasScope('labs:golden_goose')) {
         list.push({ id: 'golden-goose', title: isZh ? '金鹅自由实验室' : 'Golden Goose Lab', category: 'LABS', badge: '', action: () => loadStage('golden-goose') });
       }
+      // 宏观信号周检表：管理员或拥有 labs:macro_monitor 权限者可见
+      if (hasScope('labs:macro_monitor')) {
+        list.push({ id: 'macro-monitor', title: isZh ? '宏观信号周检表' : 'Macro Signal Monitor', category: 'LABS', badge: '', action: () => loadStage('macro-monitor') });
+      }
 
       if (checkIsLoggedIn()) {
         list.push({ id: 'change-password', title: isZh ? '修改登录密码' : 'Change Password', category: 'ACTION', badge: '', action: () => { switchAuthTab('change-password'); toggleAuthModal(true); } });
@@ -2714,6 +2799,7 @@
       else if (h.includes('fund-breakdown') || h.includes('breakdown') || p.includes('breakdown') || p.includes('%e7%a0%b4%e4%bd%8d')) loadStage('fund-breakdown', false);
       else if (h.includes('prompt-sop') || h.includes('prompt') || p.includes('prompt_engineering')) loadStage('prompt-sop', false);
       else if (h.includes('golden-goose') || h.includes('goose') || p.includes('golden_goose')) loadStage('golden-goose', false);
+      else if (h.includes('macro-monitor') || h.includes('macro_monitor') || p.endsWith('/macro-monitor') || p.endsWith('/macro')) loadStage('macro-monitor', false);
       else if (h.includes('population') || h.includes('popul') || p.includes('popul')) loadStage('population', false);
       else loadStage('overview', false);
     }

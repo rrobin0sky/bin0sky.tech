@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>宏观信号周检表 — bin0sky LABS</title>
+  <!-- BinOS High-Precision Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=binos2026-v2">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=binos2026-v2">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=binos2026-v2">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=binos2026-v2">
+  <link rel="shortcut icon" href="/favicon.ico?v=binos2026-v2">
+
+  <script>
+    (function() {
+      try {
+        fetch("/api/auth/me", { credentials: "include" })
+          .then(function(res) { return res.ok ? res.json() : null; })
+          .then(function(data) {
+            var scopes = (data && (data.scopes || (data.user && data.user.scopes))) || [];
+            var role = (data && (data.role || (data.user && data.user.role))) || "guest";
+            if (!data || !data.authenticated || (role !== "admin" && scopes.indexOf("labs:macro_monitor") === -1)) {
+              window.location.replace("/#login?redirect_uri=" + encodeURIComponent(window.location.href));
+            }
+          })
+          .catch(function() {
+            window.location.replace("/#login?redirect_uri=" + encodeURIComponent(window.location.href));
+          });
+
+        document.documentElement.classList.add("dark");
+        document.documentElement.classList.remove("light");
+        var params = new URLSearchParams(window.location.search);
+        if (params.get("b0_embedded") === "1" || window.top !== window.self) {
+          document.documentElement.classList.add("b0-embedded");
+        }
+      } catch (e) {}
+
+      window.addEventListener("message", function(e) {
+        if (e.data && e.data.type === "B0_THEME_CHANGE") {
+          document.documentElement.classList.add("dark");
+        }
+      });
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="/shared/nav-pill.js" data-category="labs" data-title="宏观信号周检表" defer></script>
+
+  <style>
+    :root {
+      --bg: #08090A;
+      --surface: #111214;
+      --surface-elevated: #16171A;
+      --surface-subtle: rgba(255, 255, 255, 0.02);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #F7F8F8;
+      --text-secondary: #D0D6E0;
+      --text-muted: #8A8F98;
+      --text-dim: #62666D;
+      --accent: #5E6AD2;
+      --accent-soft: rgba(94, 106, 210, 0.14);
+      --accent-border: rgba(129, 140, 248, 0.35);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.1);
+      --amber-border: rgba(245, 158, 11, 0.32);
+      --emerald: #10B981;
+      --emerald-soft: rgba(16, 185, 129, 0.1);
+      --emerald-border: rgba(16, 185, 129, 0.32);
+      --sky: #38BDF8;
+      --sky-soft: rgba(56, 189, 248, 0.1);
+      --sky-border: rgba(56, 189, 248, 0.32);
+      --rose: #F43F5E;
+      --rose-soft: rgba(244, 63, 94, 0.1);
+      --rose-border: rgba(244, 63, 94, 0.32);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(ellipse 80% 45% at 50% -18%, rgba(94, 106, 210, 0.12), transparent), var(--bg);
+      background-repeat: no-repeat;
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+      line-height: 1.6;
+      padding: 28px 24px 56px;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    html.b0-embedded body {
+      padding: 18px 20px 40px;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .lab-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: #A5B4FC;
+      border: 1px solid var(--accent-border);
+      letter-spacing: 0.04em;
+    }
+
+    .subtitle {
+      margin-top: 4px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .meta-pill {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 7px;
+    }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+      background: var(--surface-elevated);
+    }
+
+    .btn-ghost.active {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+      color: #C7D2FE;
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .pill-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .cat-pill {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .cat-pill:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .cat-pill.active {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .hint-text {
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    /* Main Table Surface */
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    table.macro-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+      text-align: left;
+    }
+
+    table.macro-table thead th {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 11px 16px;
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      letter-spacing: 0.02em;
+    }
+
+    tr.metric-row {
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+
+    tr.metric-row:hover {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    tr.metric-row.expanded {
+      background: rgba(94, 106, 210, 0.05);
+    }
+
+    tr.metric-row td {
+      padding: 15px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr.metric-row:last-child td {
+      border-bottom: none;
+    }
+
+    .metric-name {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .metric-cat-tag {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .metric-oneliner {
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--text-muted);
+      max-width: 340px;
+      line-height: 1.45;
+    }
+
+    .val-main {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .delta-val {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .delta-pos { color: #34D399; }
+    .delta-neg { color: #FB7185; }
+
+    /* Percentile Bar */
+    .pct-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 112px;
+    }
+
+    .pct-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .pct-track {
+      height: 4px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .pct-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    /* Status Pill */
+    .zone-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .zone-high {
+      background: var(--sky-soft);
+      color: #7DD3FC;
+      border: 1px solid var(--sky-border);
+    }
+
+    .zone-low {
+      background: var(--amber-soft);
+      color: #FCD34D;
+      border: 1px solid var(--amber-border);
+    }
+
+    .zone-neutral {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .zone-stale {
+      margin-top: 4px;
+      display: inline-block;
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--amber-soft);
+      color: #FBBF24;
+      border: 1px solid var(--amber-border);
+    }
+
+    .comp-summary {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .comp-date {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .chevron {
+      display: inline-block;
+      color: var(--text-muted);
+      font-size: 12px;
+      transition: transform 0.16s ease;
+    }
+
+    tr.metric-row.expanded .chevron {
+      transform: rotate(180deg);
+      color: var(--text);
+    }
+
+    /* Inline Drawer Row */
+    tr.drawer-row td {
+      padding: 0;
+      border-bottom: 1px solid var(--border);
+      background: #0C0D10;
+    }
+
+    .drawer-inner {
+      padding: 20px 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .status-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .status-banner strong {
+      color: var(--text);
+    }
+
+    .stale-banner {
+      padding: 9px 13px;
+      border-radius: 8px;
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: #FDE68A;
+      font-size: 12px;
+    }
+
+    /* 3-Column Guide Grid */
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .guide-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .guide-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .guide-card.is-current {
+      border-color: var(--accent-border);
+      background: rgba(94, 106, 210, 0.05);
+    }
+
+    .guide-card.anti-card {
+      border-left: 2px solid var(--amber);
+    }
+
+    .guide-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .guide-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .guide-card.anti-card .guide-title {
+      color: #FCD34D;
+    }
+
+    .now-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: #C7D2FE;
+      border: 1px solid var(--accent-border);
+      white-space: nowrap;
+    }
+
+    .guide-line {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .guide-line b {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .anti-list {
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .refs-wrap {
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ref-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .ref-tag {
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      padding: 1px 7px;
+      border-radius: 5px;
+    }
+
+    /* Chart Panel */
+    .chart-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px 16px;
+    }
+
+    .chart-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .chart-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .chart-formula {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .range-tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+
+    .range-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .range-btn:hover {
+      color: var(--text);
+    }
+
+    .range-btn.active {
+      background: var(--surface-elevated);
+      color: var(--text);
+    }
+
+    .chart-box {
+      position: relative;
+      height: 240px;
+      width: 100%;
+    }
+
+    /* States & Footer */
+    .state-box {
+      padding: 56px 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+
+    .state-box strong {
+      display: block;
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+
+    .page-footer {
+      margin-top: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    @media print {
+      body { background: #fff; color: #0f172a; padding: 0; }
+      #b0-nav-pill-host, .header-controls, .filter-bar, .range-tabs { display: none !important; }
+      .table-card, .guide-card, .chart-panel, .status-banner {
+        background: #fff !important;
+        border-color: #cbd5e1 !important;
+        color: #0f172a !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="page-header">
+      <div>
+        <div class="title-row">
+          <h1>宏观信号周检表</h1>
+          <span class="lab-badge mono">LABS · AUTO-SYNC</span>
+        </div>
+        <p class="subtitle">每周看一次的低频宏观体检单 · 记住数值大小含义，也盯紧反向盲区</p>
+      </div>
+      <div class="header-controls">
+        <span id="updatedBadge" class="meta-pill mono">同步中...</span>
+        <button id="toggleAllBtn" class="btn-ghost" onclick="toggleExpandAll()">展开全部说明</button>
+        <button class="btn-ghost" onclick="loadDashboard(true)">刷新数据</button>
+      </div>
+    </header>
+
+    <div class="filter-bar">
+      <div id="categoryPills" class="pill-group">
+        <button class="cat-pill active" data-cat="all" onclick="setCategory('all', this)">全部指标</button>
+      </div>
+      <span class="hint-text">点击任意指标行展开/收起：数值指南 · 反向提醒 · 10年走势</span>
+    </div>
+
+    <main class="table-card" id="mainSurface">
+      <div class="state-box">正在拉取最新宏观指标数据...</div>
+    </main>
+
+    <footer class="page-footer">
+      <span>数据源：东方财富网 / 中证指数公司 / 蛋卷估值 · 每日收盘后 GitHub Actions 自动同步至 Cloudflare D1/KV</span>
+      <span>仅作周期位置与商业常识辅助对照，不构成买卖建议</span>
+    </footer>
+  </div>
+
+  <script>
+    const state = {
+      snapshot: null,
+      category: 'all',
+      expandedIds: new Set(),
+      ranges: {}, // metricId -> '1Y' | '3Y' | '5Y' | '10Y'
+      charts: {}, // metricId -> Chart instance
+      initializedExpand: false
+    };
+
+    function esc(str) {
+      return String(str == null ? '' : str).replace(/[&<>"']/g, function(ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+      });
+    }
+
+    function fmtVal(val, decimals, unit) {
+      if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
+      return Number(val).toFixed(decimals != null ? decimals : 2) + (unit || '');
+    }
+
+    function fmtDelta(val, decimals, unit) {
+      if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
+      const n = Number(val);
+      const sign = n > 0 ? '+' : '';
+      return sign + n.toFixed(decimals != null ? decimals : 2) + (unit || '');
+    }
+
+    function zoneLabel(metric) {
+      const z = metric.zones || {};
+      if (metric.zone_state === 'high') return z.high_label || '偏高';
+      if (metric.zone_state === 'low') return z.low_label || '偏低';
+      return z.neutral_label || '中性区间';
+    }
+
+    function zoneClass(metric) {
+      if (metric.zone_state === 'high') return 'zone-high';
+      if (metric.zone_state === 'low') return 'zone-low';
+      return 'zone-neutral';
+    }
+
+    function destroyAllCharts() {
+      Object.keys(state.charts).forEach((id) => {
+        if (state.charts[id]) {
+          state.charts[id].destroy();
+          delete state.charts[id];
+        }
+      });
+    }
+
+    function renderCategoryPills(metrics) {
+      const cats = Array.from(new Set(metrics.map((m) => m.category).filter(Boolean)));
+      const container = document.getElementById('categoryPills');
+      const pills = [
+        `<button class="cat-pill ${state.category === 'all' ? 'active' : ''}" data-cat="all" onclick="setCategory('all')">全部指标 (${metrics.length})</button>`
+      ];
+      cats.forEach((c) => {
+        const count = metrics.filter((m) => m.category === c).length;
+        pills.push(
+          `<button class="cat-pill ${state.category === c ? 'active' : ''}" data-cat="${esc(c)}" onclick="setCategory('${esc(c)}')">${esc(c)} (${count})</button>`
+        );
+      });
+      container.innerHTML = pills.join('');
+    }
+
+    function setCategory(cat) {
+      state.category = cat;
+      render();
+    }
+
+    function toggleRow(id) {
+      if (state.expandedIds.has(id)) {
+        state.expandedIds.delete(id);
+      } else {
+        state.expandedIds.add(id);
+      }
+      render();
+    }
+
+    function toggleExpandAll() {
+      const metrics = getVisibleMetrics();
+      const allExpanded = metrics.length > 0 && metrics.every((m) => state.expandedIds.has(m.id));
+      if (allExpanded) {
+        metrics.forEach((m) => state.expandedIds.delete(m.id));
+      } else {
+        metrics.forEach((m) => state.expandedIds.add(m.id));
+      }
+      render();
+    }
+
+    function setRange(metricId, rangeKey, ev) {
+      if (ev) ev.stopPropagation();
+      state.ranges[metricId] = rangeKey;
+      const metric = (state.snapshot && state.snapshot.metrics || []).find((m) => m.id === metricId);
+      if (metric) {
+        const buttons = document.querySelectorAll(`[data-range-for="${CSS.escape(metricId)}"]`);
+        buttons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-range') === rangeKey));
+        renderMetricChart(metric);
+      }
+    }
+
+    function getVisibleMetrics() {
+      const metrics = (state.snapshot && state.snapshot.metrics) || [];
+      if (state.category === 'all') return metrics;
+      return metrics.filter((m) => m.category === state.category);
+    }
+
+    function buildDrawerHtml(m) {
+      const g = m.guide || {};
+      const st = m.stats || {};
+      const lat = m.latest || {};
+      const z = m.zones || {};
+      const activeZone = m.zone_state || 'neutral';
+      const activeGuide = g[activeZone] || g.neutral || {};
+      const rangeKey = state.ranges[m.id] || '10Y';
+      const dec = m.decimals != null ? m.decimals : 2;
+
+      const staleHtml = m.status === 'stale'
+        ? `<div class="stale-banner">⚠️ 本次更新遇到源站异常（${esc(m.error || '暂时无法拉取')}），当前保留 ${esc(m.stale_since || lat.date)} 的最后一次有效读数。</div>`
+        : '';
+
+      const highCard = g.high ? `
+        <div class="guide-card ${activeZone === 'high' ? 'is-current' : ''}">
+          <div class="guide-head">
+            <span class="guide-title">▲ 数值大 · ${esc(g.high.threshold_label || '')}</span>
+            ${activeZone === 'high' ? '<span class="now-badge">当前所在档</span>' : ''}
+          </div>
+          <div class="guide-line"><b>代表什么：</b>${esc(g.high.meaning)}</div>
+          <div class="guide-line"><b>怎么应对：</b>${esc(g.high.action)}</div>
+          <div class="guide-line"><b>底层原因：</b>${esc(g.high.why)}</div>
+        </div>
+      ` : '';
+
+      const lowCard = g.low ? `
+        <div class="guide-card ${activeZone === 'low' ? 'is-current' : ''}">
+          <div class="guide-head">
+            <span class="guide-title">▼ 数值小 · ${esc(g.low.threshold_label || '')}</span>
+            ${activeZone === 'low' ? '<span class="now-badge">当前所在档</span>' : ''}
+          </div>
+          <div class="guide-line"><b>代表什么：</b>${esc(g.low.meaning)}</div>
+          <div class="guide-line"><b>怎么应对：</b>${esc(g.low.action)}</div>
+          <div class="guide-line"><b>底层原因：</b>${esc(g.low.why)}</div>
+        </div>
+      ` : '';
+
+      const antiItems = Array.isArray(g.anti_thesis) ? g.anti_thesis : [];
+      const refs = Array.isArray(g.companion_refs) ? g.companion_refs : [];
+
+      const antiCard = `
+        <div class="guide-card anti-card">
+          <div class="guide-head">
+            <span class="guide-title">⚠️ 反向提醒（防机械套用）</span>
+          </div>
+          <ul class="anti-list">
+            ${antiItems.map((line) => `<li>${esc(line)}</li>`).join('')}
+          </ul>
+          ${refs.length ? `
+            <div class="refs-wrap">
+              <span class="ref-label">联动参考：</span>
+              ${refs.map((r) => `<span class="ref-tag">${esc(r)}</span>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      return `
+        <div class="drawer-inner">
+          ${staleHtml}
+          <div class="status-banner">
+            <div>
+              <strong>当前读数诊断：</strong>${esc(activeGuide.threshold_label || zoneLabel(m))} — ${esc(activeGuide.action || activeGuide.meaning || '')}
+            </div>
+            <div class="mono" style="font-size:11.5px; color:var(--text-muted);">
+              10Y中位数 ${fmtVal(st.median_10y, dec, m.unit)} · 10Y区间 [${fmtVal(st.min_10y, dec, m.unit)} ~ ${fmtVal(st.max_10y, dec, m.unit)}] · 月变动 ${fmtDelta(lat.chg_1m, dec, m.unit)}
+            </div>
+          </div>
+
+          <div class="guide-grid">
+            ${highCard}
+            ${lowCard}
+            ${antiCard}
+          </div>
+
+          <div class="chart-panel">
+            <div class="chart-top">
+              <div>
+                <div class="chart-title">${esc(m.name)} · 历史轨迹与高低阈值带</div>
+                <div class="chart-formula mono">公式：${esc(m.formula)} · 虚线参考：高档 ${fmtVal(z.high, dec, m.unit)} / 中位数 ${fmtVal(st.median_10y, dec, m.unit)} / 低档 ${fmtVal(z.low, dec, m.unit)}</div>
+              </div>
+              <div class="range-tabs">
+                ${['1Y', '3Y', '5Y', '10Y'].map((rk) => `
+                  <button class="range-btn ${rangeKey === rk ? 'active' : ''}" data-range-for="${esc(m.id)}" data-range="${rk}" onclick="setRange('${esc(m.id)}', '${rk}', event)">${rk}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="chart-box">
+              <canvas id="chart-${esc(m.id)}"></canvas>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const thresholdLinesPlugin = {
+      id: 'thresholdLines',
+      afterDatasetsDraw(chart) {
+        const cfg = chart.options.plugins && chart.options.plugins.thresholdLines;
+        if (!cfg) return;
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales.y) return;
+
+        const lines = [
+          { val: cfg.high, color: 'rgba(56, 189, 248, 0.38)', label: cfg.highLabel },
+          { val: cfg.median, color: 'rgba(255, 255, 255, 0.2)', label: cfg.medianLabel },
+          { val: cfg.low, color: 'rgba(245, 158, 11, 0.38)', label: cfg.lowLabel }
+        ];
+
+        ctx.save();
+        lines.forEach((line) => {
+          if (line.val === null || line.val === undefined || !Number.isFinite(Number(line.val))) return;
+          const yPos = scales.y.getPixelForValue(Number(line.val));
+          if (yPos < chartArea.top - 4 || yPos > chartArea.bottom + 4) return;
+          ctx.beginPath();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = line.color;
+          ctx.lineWidth = 1;
+          ctx.moveTo(chartArea.left, yPos);
+          ctx.lineTo(chartArea.right, yPos);
+          ctx.stroke();
+
+          if (line.label) {
+            ctx.setLineDash([]);
+            ctx.fillStyle = line.color;
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(line.label, chartArea.right - 4, yPos - 4);
+          }
+        });
+        ctx.restore();
+      }
+    };
+
+    function formatPointMeta(meta) {
+      if (!meta || typeof meta !== 'object') return '';
+      const parts = [];
+      if (meta.dji !== undefined) parts.push(`道指 ${Number(meta.dji).toLocaleString('en-US', { maximumFractionDigits: 0 })}`);
+      if (meta.gold !== undefined) parts.push(`黄金 $${Number(meta.gold).toLocaleString('en-US', { maximumFractionDigits: 1 })}`);
+      if (meta.pe !== undefined) parts.push(`PE ${Number(meta.pe).toFixed(2)}x`);
+      if (meta.us10y !== undefined) parts.push(`美债10Y ${Number(meta.us10y).toFixed(2)}%`);
+      if (meta.cn10y !== undefined) parts.push(`中债10Y ${Number(meta.cn10y).toFixed(2)}%`);
+      return parts.join(' · ');
+    }
+
+    function renderMetricChart(metric) {
+      const canvas = document.getElementById(`chart-${metric.id}`);
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (state.charts[metric.id]) {
+        state.charts[metric.id].destroy();
+        delete state.charts[metric.id];
+      }
+
+      const series = Array.isArray(metric.series) ? metric.series : [];
+      if (series.length === 0) return;
+
+      const rangeKey = state.ranges[metric.id] || '10Y';
+      const yearsMap = { '1Y': 1, '3Y': 3, '5Y': 5, '10Y': 10 };
+      const years = yearsMap[rangeKey] || 10;
+      const latestDateStr = series[series.length - 1][0];
+      const latestDate = new Date(latestDateStr + 'T00:00:00Z');
+      const cutoffDate = new Date(latestDate.getTime() - years * 365.25 * 86400000);
+      const cutoffStr = cutoffDate.toISOString().slice(0, 10);
+
+      const sliced = series.filter((pt) => pt[0] >= cutoffStr);
+      const labels = sliced.map((pt) => pt[0]);
+      const values = sliced.map((pt) => pt[1]);
+      const dec = metric.decimals != null ? metric.decimals : 2;
+      const unit = metric.unit || '';
+      const z = metric.zones || {};
+      const st = metric.stats || {};
+
+      const valsWithBounds = values.slice();
+      if (rangeKey === '10Y' || rangeKey === '5Y') {
+        if (z.high !== undefined) valsWithBounds.push(Number(z.high));
+        if (z.low !== undefined) valsWithBounds.push(Number(z.low));
+      }
+      const minV = Math.min.apply(null, valsWithBounds);
+      const maxV = Math.max.apply(null, valsWithBounds);
+      const pad = Math.max((maxV - minV) * 0.1, 0.25);
+
+      state.charts[metric.id] = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: metric.name,
+            data: values,
+            borderColor: '#818CF8',
+            backgroundColor: 'rgba(94, 106, 210, 0.08)',
+            borderWidth: 1.75,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            pointHoverBackgroundColor: '#C7D2FE',
+            fill: true,
+            tension: 0.18
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            thresholdLines: {
+              high: z.high,
+              highLabel: '高档 ' + fmtVal(z.high, dec, unit),
+              median: st.median_10y,
+              medianLabel: '中位 ' + fmtVal(st.median_10y, dec, unit),
+              low: z.low,
+              lowLabel: '低档 ' + fmtVal(z.low, dec, unit)
+            },
+            tooltip: {
+              backgroundColor: 'rgba(17, 18, 20, 0.96)',
+              borderColor: 'rgba(255, 255, 255, 0.16)',
+              borderWidth: 1,
+              titleColor: '#F7F8F8',
+              bodyColor: '#D0D6E0',
+              padding: 10,
+              displayColors: false,
+              callbacks: {
+                title: (items) => items[0] ? items[0].label : '',
+                label: (ctx) => {
+                  const pt = sliced[ctx.dataIndex];
+                  const valText = `${metric.name}: ${fmtVal(pt[1], dec, unit)}`;
+                  const metaText = formatPointMeta(pt[2]);
+                  return metaText ? [valText, metaText] : [valText];
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                color: '#62666D',
+                maxTicksLimit: 7,
+                font: { size: 10.5, family: '"JetBrains Mono", monospace' }
+              }
+            },
+            y: {
+              suggestedMin: minV - pad,
+              suggestedMax: maxV + pad,
+              grid: { color: 'rgba(255, 255, 255, 0.05)' },
+              ticks: {
+                color: '#8A8F98',
+                font: { size: 10.5, family: '"JetBrains Mono", monospace' },
+                callback: (v) => Number(v).toFixed(dec) + unit
+              }
+            }
+          }
+        },
+        plugins: [thresholdLinesPlugin]
+      });
+    }
+
+    function render() {
+      destroyAllCharts();
+      const main = document.getElementById('mainSurface');
+      const snap = state.snapshot;
+
+      if (!snap || !Array.isArray(snap.metrics) || snap.metrics.length === 0) {
+        main.innerHTML = `
+          <div class="state-box">
+            <strong>暂无宏观监控数据</strong>
+            请先运行同步脚本或触发 GitHub Actions 工作流写入初始 10 年数据。
+          </div>
+        `;
+        return;
+      }
+
+      renderCategoryPills(snap.metrics);
+      const metrics = getVisibleMetrics();
+
+      const toggleBtn = document.getElementById('toggleAllBtn');
+      const allExpanded = metrics.length > 0 && metrics.every((m) => state.expandedIds.has(m.id));
+      toggleBtn.textContent = allExpanded ? '收起全部说明' : '展开全部说明';
+      toggleBtn.classList.toggle('active', allExpanded);
+
+      if (metrics.length === 0) {
+        main.innerHTML = `<div class="state-box">当前分类下暂无指标</div>`;
+        return;
+      }
+
+      const rowsHtml = metrics.map((m) => {
+        const isOpen = state.expandedIds.has(m.id);
+        const lat = m.latest || {};
+        const st = m.stats || {};
+        const dec = m.decimals != null ? m.decimals : 2;
+        const unit = m.unit || '';
+        const chg = lat.chg_1w;
+        const deltaCls = chg > 0 ? 'delta-pos' : (chg < 0 ? 'delta-neg' : '');
+        const pct = st.pct_10y != null ? Number(st.pct_10y) : null;
+        const compSummary = (lat.components && lat.components.summary) || '—';
+
+        if (m.status === 'error' && !lat.date) {
+          return `
+            <tr class="metric-row ${isOpen ? 'expanded' : ''}" onclick="toggleRow('${esc(m.id)}')">
+              <td>
+                <div class="metric-name">${esc(m.name)} <span class="metric-cat-tag">${esc(m.category)}</span></div>
+                <div class="metric-oneliner">${esc((m.guide && m.guide.one_liner) || '')}</div>
+              </td>
+              <td class="mono val-main">—</td>
+              <td class="mono delta-val">—</td>
+              <td>—</td>
+              <td><span class="zone-pill zone-stale">采集异常</span></td>
+              <td class="comp-summary">${esc(m.error || '源站暂不可用')}</td>
+              <td style="text-align:right;"><span class="chevron">▾</span></td>
+            </tr>
+          `;
+        }
+
+        return `
+          <tr class="metric-row ${isOpen ? 'expanded' : ''}" onclick="toggleRow('${esc(m.id)}')">
+            <td>
+              <div class="metric-name">${esc(m.name)} <span class="metric-cat-tag">${esc(m.category)}</span></div>
+              <div class="metric-oneliner">${esc((m.guide && m.guide.one_liner) || '')}</div>
+            </td>
+            <td class="mono val-main">${fmtVal(lat.value, dec, unit)}</td>
+            <td class="mono delta-val ${deltaCls}">${fmtDelta(chg, dec, unit)}</td>
+            <td>
+              <div class="pct-wrap">
+                <div class="pct-top mono"><span>${pct !== null ? pct.toFixed(1) + '%' : '—'}</span><span style="color:var(--text-dim);">10Y</span></div>
+                <div class="pct-track"><div class="pct-fill" style="width:${pct !== null ? Math.max(2, Math.min(100, pct)) : 0}%"></div></div>
+              </div>
+            </td>
+            <td>
+              <span class="zone-pill ${zoneClass(m)}">${esc(zoneLabel(m))}</span>
+              ${m.status === 'stale' ? '<br><span class="zone-stale">数据延迟 · 保留上期值</span>' : ''}
+            </td>
+            <td>
+              <div class="comp-summary mono">${esc(compSummary)}</div>
+              <div class="comp-date mono">${esc(lat.date || '')}</div>
+            </td>
+            <td style="text-align:right;"><span class="chevron">▾</span></td>
+          </tr>
+          ${isOpen ? `<tr class="drawer-row"><td colspan="7">${buildDrawerHtml(m)}</td></tr>` : ''}
+        `;
+      }).join('');
+
+      main.innerHTML = `
+        <div class="table-scroll">
+          <table class="macro-table">
+            <thead>
+              <tr>
+                <th>监控指标与大白话含义</th>
+                <th>最新值</th>
+                <th>周变动 (WoW)</th>
+                <th>10年历史分位</th>
+                <th>当前位置</th>
+                <th>构成拆解与日期</th>
+                <th style="width:36px;"></th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+
+      metrics.forEach((m) => {
+        if (state.expandedIds.has(m.id) && Array.isArray(m.series) && m.series.length > 0) {
+          renderMetricChart(m);
+        }
+      });
+    }
+
+    async function loadDashboard(isManual) {
+      const badge = document.getElementById('updatedBadge');
+      if (isManual) badge.textContent = '刷新中...';
+      try {
+        const res = await fetch('/api/macro/dashboard', { credentials: 'include' });
+        if (res.status === 401 || res.status === 403) {
+          window.location.replace('/#login?redirect_uri=' + encodeURIComponent(window.location.href));
+          return;
+        }
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          throw new Error((json && json.error) || ('HTTP ' + res.status));
+        }
+
+        state.snapshot = json.data;
+        if (state.snapshot && state.snapshot.updated_at) {
+          badge.textContent = '更新: ' + state.snapshot.updated_at.replace('T', ' ').slice(0, 16);
+        } else {
+          badge.textContent = '尚未写入数据';
+        }
+
+        if (!state.initializedExpand && state.snapshot && Array.isArray(state.snapshot.metrics) && state.snapshot.metrics.length > 0) {
+          state.expandedIds.add(state.snapshot.metrics[0].id);
+          state.initializedExpand = true;
+        }
+
+        render();
+      } catch (err) {
+        badge.textContent = '读取失败';
+        document.getElementById('mainSurface').innerHTML = `
+          <div class="state-box">
+            <strong>无法加载宏观监控数据</strong>
+            ${esc(err.message)}
+          </div>
+        `;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', function() {
+      loadDashboard(false);
+    });
+  </script>
+</body>
+</html>

@@ -717,6 +717,15 @@
           </div>
         </div>
       </a>
+      <a href="/labs/macro_monitor.html" class="b0-menu-item">
+        <div class="b0-menu-item-left">
+          <span class="b0-menu-icon" style="background: rgba(94,106,210,0.16); color: #818cf8;">📊</span>
+          <div>
+            <div class="b0-menu-name">宏观信号周检表</div>
+            <div class="b0-menu-desc">道指/黄金比与中美股债 ERP 自动追踪</div>
+          </div>
+        </div>
+      </a>
     </div>
   `;
 
