@@ -1,0 +1,54 @@
+name: Global Nations 5D Quarterly Sync
+
+on:
+  schedule:
+    # Run quarterly on the 1st day of Jan, Apr, Jul, Oct at 04:00 UTC (12:00 CST)
+    - cron: '0 4 1 1,4,7,10 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Rebuild Nations 5D dataset
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python3 scripts/nations/build_nations_5d.py
+
+      - name: Commit & push if dataset updated
+        id: git_push
+        run: |
+          if git diff --quiet labs/nations_5d_data.json public/labs/nations_5d_data.json; then
+            echo "No changes to nations_5d_data.json."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add labs/nations_5d_data.json public/labs/nations_5d_data.json
+          git commit -m "chore(nations): quarterly refresh 5D dataset"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy updated static assets to Cloudflare (if token configured)
+        if: steps.git_push.outputs.changed == 'true' && secrets.CLOUDFLARE_API_TOKEN != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler deploy
+
+      - name: Deployment note when Cloudflare token is absent
+        if: steps.git_push.outputs.changed == 'true' && secrets.CLOUDFLARE_API_TOKEN == ''
+        run: echo "Dataset committed to main; configure CLOUDFLARE_API_TOKEN or deploy via Cloudflare Git integration to publish updated JSON."

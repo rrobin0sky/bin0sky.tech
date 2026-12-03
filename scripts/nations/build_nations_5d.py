@@ -90,7 +90,7 @@ INDICATORS_META = [
     {"id": "OWID_SCHOOL", "dim": "education", "name": "15-64岁人口平均受教育年限 (年)", "source": "OWID / Barro-Lee & HDR", "transform": "linear"},
     {"id": "SE.TER.ENRR", "dim": "education", "name": "高等教育总毛入学率 (%)", "source": "World Bank / UNESCO", "transform": "linear"},
     {"id": "SE.XPD.TOTL.GD.ZS", "dim": "education", "name": "公共教育支出占 GDP 比重 (%)", "source": "World Bank / UNESCO", "transform": "linear"},
-    {"id": "NE.TRD.GNFS.ZS", "dim": "openness", "name": "商品与服务贸易占 GDP 比重 (log1p)", "source": "World Bank WDI", "transform": "log1p"},
+    {"id": "NE.TRD.GNFS.ZS", "dim": "openness", "name": "商品与服务贸易开放度 (人口规模修正残差)", "source": "World Bank WDI", "transform": "size_adjusted_log1p"},
     {"id": "BX.KLT.DINV.WD.GD.ZS", "dim": "openness", "name": "5年滚动 FDI 净流入中位数 (% GDP)", "source": "World Bank WDI", "transform": "rolling_median_5y_clipped"},
     {"id": "SM.POP.NETM", "dim": "openness", "name": "5年滚动每千人净移民率 (‰)", "source": "World Bank / UN Pop", "transform": "net_migration_5y_clipped"},
 ]
@@ -155,68 +155,21 @@ FEATURED_ISO3 = {
     "POL", "MEX", "BRA", "ARG", "TUR", "SAU", "ARE", "ZAF", "RUS", "EST",
 }
 
-PROFILES: dict[str, dict[str, str]] = {
-    "CHN": {
-        "tag": "全产业链跃迁 + 20年最强追赶样本",
-        "summary": "20年间科技复杂度(ECI)、研发强度、专利密度与高教规模实现跨量级跃升，制造生态完整度和工程红利极强。",
-        "blindspot": "人口快速老龄化拐点、宏观资产负债表出清周期与外部科技供应链围堵，无法仅从历史上升斜率中显现。",
-    },
-    "USA": {
-        "tag": "原研创新极限 + 全球美元与人才虹吸核",
-        "summary": "在顶尖科研、资本市场效率与全球高端人才净流入上仍居全球最高水平，存量制度与科技长板极厚。",
-        "blindspot": "联邦付息压力与社会极化正在侵蚀长期政策共识，制造业外移造成的蓝领产业链空心化在总量指标中被高利润软件业掩盖。",
-    },
-    "JPN": {
-        "tag": "高治理高复杂度存量强国 + 低开放/老龄化约束",
-        "summary": "法治与政府效能稳固、精密制造与材料专利底蕴深厚，人均人力资本处于全球第一梯队。",
-        "blindspot": "移民与企业新陈代谢保守度在横向百分比里显得温和，长期少子老龄化带来的内需萎缩与通缩惯性是关键结构约束。",
-    },
-    "DEU": {
-        "tag": "精密制造枢纽 + 能源转型与数字化滞后考验",
-        "summary": "工业复杂度(ECI)、研发与制度治理依然居欧洲核心地位，工程体系与外贸网络高度成熟。",
-        "blindspot": "过去二十年廉价俄气+中国外需的双重红利消退后，官僚审批冗余与数字基建偏慢在历史均值里反应滞后。",
-    },
-    "KOR": {
-        "tag": "高强研发追赶典范 + 极端人口压力",
-        "summary": "R&D 占 GDP 比重、专利密度、高等教育率与经济复杂度全面位居世界最前列，从追赶完成向领跑切换。",
-        "blindspot": "全球最低生育率与高度财阀集中的产业结构，在单期静态高分下孕育着中长期劳动人口断崖风险。",
-    },
-    "IND": {
-        "tag": "高斜率年轻追赶体 + 基础教育与制造业短板",
-        "summary": "数字基建普及与科研产体量呈强劲正斜率，年轻人口与国内大市场提供极长跑道，是少数具备规模效应的追赶者。",
-        "blindspot": "女性劳动参与率偏低、基础受教育年限与制造业复杂度的结构性短板（几何短板效应），限制了红利转化为高端制造的速度。",
-    },
-    "VNM": {
-        "tag": "东亚供应链外溢最大受益者 + 制度升级考题",
-        "summary": "贸易开放度与 5 年 FDI 净流入连续保持高位，承接中低端向中端电子装配迁移，过去 10–20 年动量显著。",
-        "blindspot": "高度依赖外资加工贸易，本土 R&D 与原研专利根基仍薄，跨入高附加值产业面临电力基建与治理能力上限考验。",
-    },
-    "SGP": {
-        "tag": "城市型制度极致样本 + 要素枢纽天花板",
-        "summary": "治理效能、教育质量、贸易与资本/人才吸引力几乎全维接近满分，是规则可预期性创造超额国运的极简范例。",
-        "blindspot": "城市经济体天然没有战略纵深与庞大内需腹地，模型里的贸易/FDI高分高度依赖转口贸易与周边地缘稳定。",
-    },
-    "IRL": {
-        "tag": "离岸税制与欧美桥头堡 + 跨国公司账面水分",
-        "summary": "英语环境+低税制+欧盟单一市场身份吸引大量科技与医药巨头落户，账面进出口、FDI 与研发指标极高。",
-        "blindspot": "典型的「爱尔兰效应」样本：跨国公司知识产权转移与避税记账显著拉高 GDP、FDI 与科技出口分，未必完全等同本土居民福利。",
-    },
-    "ARG": {
-        "tag": "人力底子不差 + 制度与货币信用长期失血",
-        "summary": "拥有较高人均受教育年限与历史上不俗的科研医疗基础，但治理波动与资本外流拖累综合分远低于人力禀赋。",
-        "blindspot": "通胀失控与反复政策摇摆对实体资本积累的破坏，往往比年度平滑后的 WGI 与 FDI 中位数来得更加剧烈。",
-    },
-    "TUR": {
-        "tag": "欧亚制造枢纽潜质 + 货币政策折损",
-        "summary": "地理区位连接欧亚供应链，产业门类较全、青年劳动力与企业密度有一定活力。",
-        "blindspot": "非常规货币政策与高通胀反复冲击资本账户稳定性，使长期研发与制度信任度难以形成复利。",
-    },
-    "BRA": {
-        "tag": "资源与内需大国 + 长期中等收入平台期",
-        "summary": "拥有大型农业与航空等局部亮点及庞大内需市场，但贸易开放度低、基础教育转化与治理效能长期偏弱。",
-        "blindspot": "大宗商品周期往往在名义汇率与财政上掩盖结构改革停滞，极高基尼系数与税制复杂度压抑新企业成长。",
-    },
-}
+PROFILES_PATH = Path(__file__).resolve().parent / "profiles.json"
+
+
+def load_profiles() -> dict[str, dict[str, Any]]:
+    """Load externalized 30-nation qualitative profiles and verify required schema."""
+    data = json.loads(PROFILES_PATH.read_text(encoding="utf-8"))
+    required = {"group", "archetype", "tag", "summary", "drivers", "blindspot", "watch"}
+    missing_iso = sorted(FEATURED_ISO3 - set(data.keys()))
+    if missing_iso:
+        raise RuntimeError(f"profiles.json missing FEATURED_ISO3 entries: {missing_iso}")
+    for iso3, prof in data.items():
+        missing_keys = sorted(required - set(prof.keys()))
+        if missing_keys:
+            raise RuntimeError(f"profiles.json [{iso3}] missing keys: {missing_keys}")
+    return data
 
 
 def http_get_text(url: str, timeout: int = 25, retries: int = 2) -> str:
@@ -423,6 +376,28 @@ def build_transformed_series(
         src = all_raw.get(ind_id, {})
         ind_out: dict[str, dict[int, float]] = {}
 
+        ols_a, ols_b = 0.0, 0.0
+        if tmode == "size_adjusted_log1p":
+            ols_pts: list[tuple[float, float]] = []
+            for iso3 in countries:
+                if scale_meta[iso3][0] < 1_000_000:
+                    continue
+                for y in YEARS:
+                    v = locf_value(src, iso3, y, max_lag=5)
+                    pop = locf_value(pop_map, iso3, y, max_lag=5)
+                    if v is not None and v > 0 and pop is not None and pop >= 1_000_000:
+                        ols_pts.append((math.log(pop / 1_000_000.0), math.log1p(v)))
+            if len(ols_pts) >= 20:
+                mx = sum(p[0] for p in ols_pts) / len(ols_pts)
+                my = sum(p[1] for p in ols_pts) / len(ols_pts)
+                denom = sum((p[0] - mx) ** 2 for p in ols_pts)
+                ols_b = sum((p[0] - mx) * (p[1] - my) for p in ols_pts) / denom if denom > 0 else 0.0
+                ols_a = my - ols_b * mx
+                print(
+                    f"      OLS size-adj {ind_id}: log1p(x) = {ols_a:.3f} + ({ols_b:.3f}) * log(pop_m) (n={len(ols_pts)})",
+                    flush=True,
+                )
+
         for iso3 in countries:
             ymap_out: dict[int, float] = {}
             for y in YEARS:
@@ -434,6 +409,12 @@ def build_transformed_series(
                     v = locf_value(src, iso3, y, max_lag=5)
                     if v is not None and v >= 0:
                         ymap_out[y] = math.log1p(v)
+                elif tmode == "size_adjusted_log1p":
+                    v = locf_value(src, iso3, y, max_lag=5)
+                    pop = locf_value(pop_map, iso3, y, max_lag=5)
+                    if v is not None and v > 0 and pop is not None and pop > 0:
+                        pop_m = max(0.3, pop / 1_000_000.0)
+                        ymap_out[y] = math.log1p(v) - (ols_a + ols_b * math.log(pop_m))
                 elif tmode == "per_million_log1p":
                     v = locf_value(src, iso3, y, max_lag=5)
                     pop = locf_value(pop_map, iso3, y, max_lag=5)
@@ -524,6 +505,7 @@ def build_country_records(
     transformed: dict[str, dict[str, dict[int, float]]],
     ind_scores: dict[str, dict[str, dict[int, float]]],
     scale_meta: dict[str, tuple[float, float]],
+    profiles: dict[str, dict[str, Any]],
 ) -> list[dict[str, Any]]:
     dim_ids = [d["id"] for d in DIMENSIONS]
     dim_to_inds: dict[str, list[str]] = {d_id: [] for d_id in dim_ids}
@@ -570,9 +552,10 @@ def build_country_records(
             for d_id in dim_ids:
                 v = dim_series[d_id].get(y)
                 if v is None:
-                    # Prefer backward fill, then nearest forward fill within 6y
+                    # Prefer backward fill, then nearest forward fill (wider window for featured set)
+                    max_fill = 11 if iso3 in FEATURED_ISO3 else 7
                     cand = None
-                    for dist in range(1, 7):
+                    for dist in range(1, max_fill):
                         if (y - dist) in dim_series[d_id]:
                             cand = dim_series[d_id][y - dist]
                             break
@@ -636,8 +619,8 @@ def build_country_records(
             "series": series_rows,
             "raw": raw_snapshot,
         }
-        if iso3 in PROFILES:
-            rec["profile"] = PROFILES[iso3]
+        if iso3 in profiles:
+            rec["profile"] = profiles[iso3]
         out_countries.append(rec)
 
     # Sort descending by default equal-weight geometric 2024 score
@@ -690,9 +673,10 @@ def main() -> int:
                 print(f"      [OK] {label:24s} countries={len(dmap)}", flush=True)
 
     print("[3/4] Applying pooled global standardization (2005-2024, P02/P98 -> [5, 100])...", flush=True)
+    profiles = load_profiles()
     transformed, scale_meta = build_transformed_series(countries, raw_wb, eci_map, school_map)
     ind_scores = standardize_pooled(transformed, scale_meta)
-    records = build_country_records(countries, raw_wb, eci_map, school_map, transformed, ind_scores, scale_meta)
+    records = build_country_records(countries, raw_wb, eci_map, school_map, transformed, ind_scores, scale_meta, profiles)
 
     payload = {
         "version": 1,
