@@ -454,6 +454,29 @@
       white-space: nowrap;
     }
 
+    .demo-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    .demo-red { background: var(--rose-soft); color: #FDA4AF; border: 1px solid var(--rose-border); }
+    .demo-amber { background: var(--amber-soft); color: #FCD34D; border: 1px solid var(--amber-border); }
+    .demo-green { background: var(--emerald-soft); color: #6EE7B7; border: 1px solid var(--emerald-border); }
+    .pisa-pill {
+      background: var(--sky-soft);
+      color: #7DD3FC;
+      border: 1px solid var(--sky-border);
+      font-size: 10.5px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
     .diag-list {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -700,13 +723,15 @@
       <div>
         <div class="title-row">
           <h1>全球国运五维观察台</h1>
-          <span class="lab-badge mono">LABS · PHASE 2</span>
+          <span class="lab-badge mono">LABS · PHASE 3</span>
           <span id="metaCountBadge" class="meta-pill mono">加载中...</span>
         </div>
         <p class="subtitle">基于《大国崛起》长期兴衰逻辑 × World Bank / OEC ECI / OWID 权威公开指标（2005–2024），用几何短板与 20 年斜率追踪国家演进。</p>
       </div>
       <div class="header-actions">
         <span id="metaUpdated" class="meta-pill mono">--</span>
+        <button id="btnShareView" type="button" class="btn-ghost">🔗 复制视角</button>
+        <button id="btnExportCsv" type="button" class="btn-ghost">⬇ 导出 CSV</button>
         <button id="btnMethodModal" type="button" class="btn-ghost">方法论与模型盲区</button>
       </div>
     </header>
@@ -820,9 +845,19 @@
             <div class="pk-tab-row">
               <div class="seg-group" id="pkTabGroup">
                 <button type="button" class="seg-btn active" data-pktab="radar">五维雷达 PK</button>
-                <button type="button" class="seg-btn" data-pktab="trend">20 年综合分走势</button>
+                <button type="button" class="seg-btn" data-pktab="trend">20 年走势</button>
               </div>
-              <span id="pkYearHint" class="mono muted" style="font-size:11px;">2024 截面</span>
+              <div class="ctrl-group">
+                <select id="trendMetricSelect" class="country-select" style="display:none;padding:3px 7px;font-size:11px;" aria-label="选择20年走势指标">
+                  <option value="composite">综合分</option>
+                  <option value="0">社会活力</option>
+                  <option value="1">制度效能</option>
+                  <option value="2">科技复杂度</option>
+                  <option value="3">教育人力</option>
+                  <option value="4">开放吸引</option>
+                </select>
+                <span id="pkYearHint" class="mono muted" style="font-size:11px;">2024 截面</span>
+              </div>
             </div>
             <div class="radar-canvas-box">
               <canvas id="radarChart"></canvas>
@@ -874,6 +909,8 @@
                 <th data-sort="d3">教育</th>
                 <th data-sort="d4">开放</th>
                 <th>短板维度</th>
+                <th data-sort="pisa">PISA</th>
+                <th data-sort="tfr">人口前瞻 (TFR/65+)</th>
                 <th data-sort="cov">覆盖度</th>
               </tr>
             </thead>
@@ -902,7 +939,8 @@
         3. <strong>贸易开放度人口规模修正（OLS 残差法）</strong>：按 <code class="mono">log1p(Trade/GDP) ~ a + b·log(Pop)</code> 提取规模中性残差，避免超大内需体在“外贸占 GDP”一项被小国天然分母稀释。
       </p>
 
-      <h3 style="font-size:13.5px;color:#C7D2FE;margin-bottom:6px;">二、五维 18 项硬指标代理</h3>
+      <h3 style="font-size:13.5px;color:#C7D2FE;margin-bottom:6px;">二、五维 19 项硬指标 + 3 项前瞻校验指标</h3>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">除下表 19 项直接进入五维计算的硬指标外，Phase 3 另接入 <strong>OECD PISA（数学+阅读均分）</strong> 作教育质量校验，以及 <strong>世界银行总和生育率 (TFR)</strong> 与 <strong>65 岁以上老龄人口占比</strong> 作中长期人口前瞻红绿灯（红灯：TFR &lt; 1.30 或 65+ ≥ 21%；黄灯：TFR &lt; 1.80 或 65+ ≥ 14%）。</p>
       <div style="overflow-x:auto;">
         <table class="method-table">
           <thead>
@@ -939,6 +977,7 @@
         yearIdx: 19,
         selected: ["CHN", "USA", "JPN", "DEU"],
         pkTab: "radar",     // radar | trend
+        trendMetric: "composite", // composite | 0..4
         dossierGroup: "all", // all | leader | hub | riser | trap
         sortKey: "score",
         sortAsc: false,
@@ -1300,6 +1339,20 @@
         state.quadChart.update("none");
       }
 
+      function formatDemoPill(raw) {
+        if (!raw || !raw.demo_flag) return "";
+        var map = {
+          red: { dot: "🔴", cls: "demo-red" },
+          amber: { dot: "🟡", cls: "demo-amber" },
+          green: { dot: "🟢", cls: "demo-green" }
+        };
+        var cfg = map[raw.demo_flag] || map.amber;
+        var tfrStr = raw.tfr != null ? "生育 " + raw.tfr.toFixed(2) : "";
+        var ageStr = raw.age65 != null ? "65+ " + raw.age65.toFixed(1) + "%" : "";
+        var txt = [tfrStr, ageStr].filter(Boolean).join(" · ");
+        return '<span class="demo-pill mono ' + cfg.cls + '">' + cfg.dot + ' ' + esc(txt) + '</span>';
+      }
+
       function renderFiveBars(st, dimsMeta) {
         return '<div class="bars-5d">' + st.dims.map(function(v, di) {
           var h = Math.max(3, Math.round(v * 0.22));
@@ -1361,16 +1414,24 @@
 
         var radarCanvas = document.getElementById("radarChart");
         var trendCanvas = document.getElementById("trendChart");
+        var trendSel = document.getElementById("trendMetricSelect");
         var pkHint = document.getElementById("pkYearHint");
         if (state.pkTab === "trend") {
           radarCanvas.style.display = "none";
           trendCanvas.style.display = "block";
+          trendSel.style.display = "inline-block";
+          trendSel.value = state.trendMetric;
           pkHint.textContent = "2005–2024 (" + state.data.years[state.yearIdx] + ")";
+          var isDimTrend = state.trendMetric !== "composite";
+          var dimIdxTrend = isDimTrend ? parseInt(state.trendMetric, 10) : 0;
           var lineDatasets = selectedObjs.map(function(c, idx) {
             var col = DIM_COLORS[idx % DIM_COLORS.length];
             return {
               label: c.zh,
-              data: c.series.map(function(row) { return Number(computeComposite(row, nw, state.agg).toFixed(1)); }),
+              data: c.series.map(function(row) {
+                var val = isDimTrend ? row[dimIdxTrend] : computeComposite(row, nw, state.agg);
+                return Number(val.toFixed(1));
+              }),
               borderColor: col,
               backgroundColor: col + "22",
               borderWidth: 2.2,
@@ -1381,6 +1442,7 @@
           });
           if (state.trendChart) {
             state.trendChart.data.datasets = lineDatasets;
+            state.trendChart.options.scales.y.min = isDimTrend ? 0 : 15;
             state.trendChart.update("none");
           } else {
             state.trendChart = new Chart(trendCanvas.getContext("2d"), {
@@ -1401,13 +1463,14 @@
                 },
                 scales: {
                   x: { grid: { color: "rgba(255,255,255,0.04)" }, ticks: { color: "#8A8F98", maxTicksLimit: 7, font: { family: "JetBrains Mono", size: 10.5 } } },
-                  y: { min: 15, max: 100, grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#8A8F98", font: { family: "JetBrains Mono", size: 10.5 } } }
+                  y: { min: isDimTrend ? 0 : 15, max: 100, grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#8A8F98", font: { family: "JetBrains Mono", size: 10.5 } } }
                 }
               }
             });
           }
         } else {
           trendCanvas.style.display = "none";
+          trendSel.style.display = "none";
           radarCanvas.style.display = "block";
           pkHint.textContent = state.data.years[state.yearIdx] + " 截面";
           var datasets = selectedObjs.map(function(c, idx) {
@@ -1478,7 +1541,13 @@
           if (raw.wgi_ge != null) rawTags.push("治理 " + raw.wgi_ge.toFixed(2));
           if (raw.school != null) rawTags.push("学龄 " + raw.school.toFixed(1) + "y");
           if (raw.fdi_5y != null) rawTags.push("5Y FDI " + raw.fdi_5y.toFixed(1) + "%");
+          if (raw.intl_stu != null) rawTags.push("留学 " + raw.intl_stu.toFixed(1) + "%");
           if (raw.mig_5y != null) rawTags.push("净移民 " + raw.mig_5y.toFixed(1) + "‰");
+
+          var pisaTag = raw.pisa != null
+            ? '<span class="pisa-pill mono">PISA ' + (raw.pisa_yr || "") + " · " + raw.pisa + "</span>"
+            : "";
+          var demoTag = formatDemoPill(raw);
 
           var profHtml = "";
           if (c.profile) {
@@ -1515,6 +1584,8 @@
             '<div class="dim-pills">' + dimsHtml + '</div>' +
             '<div class="diag-meta-row">' +
               '<span class="diag-tag">短板折损 <strong class="mono">-' + st.penalty.toFixed(1) + '</strong></span>' +
+              pisaTag +
+              demoTag +
               rawTags.map(function(t) { return '<span class="diag-tag mono">' + esc(t) + '</span>'; }).join("") +
             '</div>' +
             profHtml +
@@ -1577,21 +1648,34 @@
         });
       }
 
-      function renderTable(computed) {
-        var dimsMeta = state.data.dimensions;
-        var sorted = computed.slice().sort(function(a, b) {
-          var dir = state.sortAsc ? 1 : -1;
-          var k = state.sortKey;
+      function getSortedComputed(computed) {
+        var dir = state.sortAsc ? 1 : -1;
+        var k = state.sortKey;
+        return computed.slice().sort(function(a, b) {
           if (k === "zh") return a.country.zh.localeCompare(b.country.zh, "zh-CN") * dir;
           if (k === "score") return (a.score - b.score) * dir;
           if (k === "momentum") return (a.momentum - b.momentum) * dir;
           if (k === "cov") return (a.country.cov - b.country.cov) * dir;
+          if (k === "pisa" || k === "tfr") {
+            var va = (a.country.raw || {})[k];
+            var vb = (b.country.raw || {})[k];
+            if (va == null && vb == null) return 0;
+            if (va == null) return 1;
+            if (vb == null) return -1;
+            return (va - vb) * dir;
+          }
           if (k.startsWith("d")) {
             var di = parseInt(k.slice(1), 10);
             return (a.dims[di] - b.dims[di]) * dir;
           }
           return (a.score - b.score) * dir;
         });
+      }
+
+      function renderTable(computed) {
+        var dimsMeta = state.data.dimensions;
+        var indTotal = (state.data.indicators || []).length || 19;
+        var sorted = getSortedComputed(computed);
 
         document.getElementById("tableCountHint").textContent = "（显示 " + sorted.length + " / " + state.data.countries.length + " 经济体 · " + state.data.years[state.yearIdx] + " 年）";
 
@@ -1600,9 +1684,14 @@
         var tbody = document.getElementById("rankTbody");
         tbody.innerHTML = sorted.map(function(st, idx) {
           var c = st.country;
+          var raw = c.raw || {};
           var sign = st.momentum >= 0 ? "+" : "";
           var mCls = st.momentum >= 0 ? "pos" : "neg";
           var barsHtml = renderFiveBars(st, dimsMeta);
+          var pisaCell = raw.pisa != null
+            ? '<span class="pisa-pill mono" title="' + (raw.pisa_yr || "") + '">' + raw.pisa + '</span>'
+            : '<span class="muted mono">—</span>';
+          var demoCell = formatDemoPill(raw) || '<span class="muted mono">—</span>';
 
           return '<tr class="country-row' + (selSet[c.iso3] ? " in-pk" : "") + '" data-iso="' + esc(c.iso3) + '">' +
             '<td class="mono muted">' + (idx + 1) + '</td>' +
@@ -1616,7 +1705,9 @@
             '<td class="mono">' + st.dims[3].toFixed(1) + '</td>' +
             '<td class="mono">' + st.dims[4].toFixed(1) + '</td>' +
             '<td><span class="weak-pill">' + esc(dimsMeta[st.minIdx].short) + '</span></td>' +
-            '<td class="mono muted">' + c.cov + '/18</td>' +
+            '<td>' + pisaCell + '</td>' +
+            '<td>' + demoCell + '</td>' +
+            '<td class="mono muted">' + c.cov + '/' + indTotal + '</td>' +
           '</tr>';
         }).join("");
 
@@ -1625,6 +1716,110 @@
             toggleSelectCountry(tr.getAttribute("data-iso"), true);
           });
         });
+      }
+
+      function buildShareUrl() {
+        var params = new URLSearchParams();
+        params.set("scope", state.scope);
+        params.set("span", String(state.span));
+        params.set("agg", state.agg);
+        params.set("w", state.weights.join(","));
+        params.set("pk", state.selected.join(","));
+        params.set("y", String(state.data.years[state.yearIdx]));
+        params.set("pktab", state.pkTab);
+        params.set("tdim", state.trendMetric);
+        return window.location.origin + window.location.pathname + "?" + params.toString();
+      }
+
+      function applyUrlState() {
+        var params = new URLSearchParams(window.location.search);
+        var validIsoSet = {};
+        state.data.countries.forEach(function(c) { validIsoSet[c.iso3] = true; });
+
+        var sc = params.get("scope");
+        if (sc === "featured" || sc === "major" || sc === "all") state.scope = sc;
+
+        var sp = parseInt(params.get("span") || "", 10);
+        if (sp === 10 || sp === 19) state.span = sp;
+
+        var ag = params.get("agg");
+        if (ag === "geo" || ag === "arith") state.agg = ag;
+
+        var wStr = params.get("w");
+        if (wStr) {
+          var wArr = wStr.split(",").map(function(n) { return parseInt(n, 10); });
+          if (wArr.length === 5 && wArr.every(function(n) { return Number.isFinite(n) && n >= 0 && n <= 100; })) {
+            state.weights = wArr;
+          }
+        }
+
+        var pkStr = params.get("pk");
+        if (pkStr) {
+          var pkArr = pkStr.split(",").map(function(s) { return s.trim().toUpperCase(); }).filter(function(s) { return validIsoSet[s]; }).slice(0, 4);
+          if (pkArr.length) state.selected = pkArr;
+        }
+
+        var yr = parseInt(params.get("y") || "", 10);
+        var yIdx = state.data.years.indexOf(yr);
+        if (yIdx !== -1) state.yearIdx = yIdx;
+
+        var pt = params.get("pktab");
+        if (pt === "radar" || pt === "trend") state.pkTab = pt;
+
+        var td = params.get("tdim");
+        if (td === "composite" || ["0", "1", "2", "3", "4"].indexOf(td) !== -1) state.trendMetric = td;
+
+        document.querySelectorAll("#scopeGroup .seg-btn").forEach(function(b) { b.classList.toggle("active", b.getAttribute("data-scope") === state.scope); });
+        document.querySelectorAll("#spanGroup .seg-btn").forEach(function(b) { b.classList.toggle("active", parseInt(b.getAttribute("data-span"), 10) === state.span); });
+        document.querySelectorAll("#aggGroup .seg-btn").forEach(function(b) { b.classList.toggle("active", b.getAttribute("data-agg") === state.agg); });
+        document.querySelectorAll("#pkTabGroup .seg-btn").forEach(function(b) { b.classList.toggle("active", b.getAttribute("data-pktab") === state.pkTab); });
+      }
+
+      function exportCsv() {
+        if (!state.data) return;
+        var dimsMeta = state.data.dimensions;
+        var filtered = getFilteredCountries();
+        var sorted = getSortedComputed(getAllComputed(filtered));
+        var yr = state.data.years[state.yearIdx];
+        var header = ["排名", "ISO3", "经济体", "地区", "综合分", "动量Δ", "社会活力", "制度效能", "科技复杂度", "教育人力", "开放吸引", "短板维度", "PISA均分", "总和生育率", "65岁以上占比%", "留学生占比%", "人口预警"];
+        var rows = [header].concat(sorted.map(function(st, idx) {
+          var c = st.country;
+          var r = c.raw || {};
+          return [
+            idx + 1,
+            c.iso3,
+            c.zh,
+            c.region,
+            st.score.toFixed(1),
+            st.momentum.toFixed(1),
+            st.dims[0].toFixed(1),
+            st.dims[1].toFixed(1),
+            st.dims[2].toFixed(1),
+            st.dims[3].toFixed(1),
+            st.dims[4].toFixed(1),
+            dimsMeta[st.minIdx].short,
+            r.pisa != null ? r.pisa : "",
+            r.tfr != null ? r.tfr.toFixed(2) : "",
+            r.age65 != null ? r.age65.toFixed(1) : "",
+            r.intl_stu != null ? r.intl_stu.toFixed(1) : "",
+            r.demo_flag || ""
+          ];
+        }));
+        var csvBody = "\uFEFF" + rows.map(function(cols) {
+          return cols.map(function(v) {
+            var s = String(v == null ? "" : v);
+            return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+          }).join(",");
+        }).join("\n");
+        var blob = new Blob([csvBody], { type: "text/csv;charset=utf-8;" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "nations_5d_" + yr + ".csv";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
       }
 
       function toggleSelectCountry(iso3, focusFirst) {
@@ -1832,6 +2027,35 @@
           renderPkSection();
         });
 
+        document.getElementById("trendMetricSelect").addEventListener("change", function(e) {
+          state.trendMetric = e.target.value;
+          renderPkSection();
+        });
+
+        document.getElementById("btnShareView").addEventListener("click", function() {
+          if (!state.data) return;
+          var btn = document.getElementById("btnShareView");
+          var shareUrl = buildShareUrl();
+          try { history.replaceState(null, "", shareUrl); } catch (err) {}
+          function flashDone() {
+            btn.textContent = "已复制链接 ✓";
+            btn.classList.add("active");
+            setTimeout(function() {
+              btn.textContent = "🔗 复制视角";
+              btn.classList.remove("active");
+            }, 1800);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(shareUrl).then(flashDone, function() {
+              window.prompt("复制下方链接分享当前视角：", shareUrl);
+            });
+          } else {
+            window.prompt("复制下方链接分享当前视角：", shareUrl);
+          }
+        });
+
+        document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
+
         document.getElementById("dossierFilterGroup").addEventListener("click", function(e) {
           var btn = e.target.closest("button[data-dgroup]");
           if (!btn) return;
@@ -1872,6 +2096,7 @@
           .then(function(payload) {
             state.data = payload;
             state.yearIdx = payload.years.length - 1;
+            applyUrlState();
             document.getElementById("metaCountBadge").textContent =
               payload.countries.length + " 经济体 · " + payload.years[0] + "–" + payload.years[payload.years.length - 1];
             document.getElementById("metaUpdated").textContent =

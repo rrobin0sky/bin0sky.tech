@@ -93,11 +93,14 @@ INDICATORS_META = [
     {"id": "NE.TRD.GNFS.ZS", "dim": "openness", "name": "商品与服务贸易开放度 (人口规模修正残差)", "source": "World Bank WDI", "transform": "size_adjusted_log1p"},
     {"id": "BX.KLT.DINV.WD.GD.ZS", "dim": "openness", "name": "5年滚动 FDI 净流入中位数 (% GDP)", "source": "World Bank WDI", "transform": "rolling_median_5y_clipped"},
     {"id": "SM.POP.NETM", "dim": "openness", "name": "5年滚动每千人净移民率 (‰)", "source": "World Bank / UN Pop", "transform": "net_migration_5y_clipped"},
+    {"id": "OWID_INTL_STU", "dim": "openness", "name": "高等教育国际留学生占比 (%, log1p)", "source": "OWID / UNESCO UIS", "transform": "log1p"},
 ]
 
 WB_INDICATORS = [
     ("SP.POP.TOTL", ""),
     ("NY.GDP.MKTP.CD", ""),
+    ("SP.DYN.TFRT.IN", ""),
+    ("SP.POP.65UP.TO.ZS", ""),
     ("SL.TLF.CACT.FE.ZS", ""),
     ("SE.TER.ENRR.FE", ""),
     ("IP.JRN.ARTC.SC", ""),
@@ -335,6 +338,50 @@ def fetch_owid_schooling() -> dict[str, dict[int, float]]:
     return interpolated
 
 
+def fetch_owid_annual_csv(url: str, min_year: int = 1998) -> dict[str, dict[int, float]]:
+    """Fetch generic OWID grapher CSV (entity,code,year,value) into {iso3: {year: float}}."""
+    raw_csv = http_get_text(url, timeout=25)
+    reader = csv.reader(io.StringIO(raw_csv))
+    header = next(reader, None)
+    if not header or len(header) < 4:
+        raise RuntimeError(f"Unexpected OWID CSV header from {url}")
+    out: dict[str, dict[int, float]] = {}
+    for row in reader:
+        if len(row) < 4:
+            continue
+        iso3 = row[1].strip().upper()
+        yr_s = row[2].strip()
+        val_s = row[3].strip()
+        if len(iso3) != 3 or not yr_s.isdigit() or not val_s:
+            continue
+        try:
+            yr = int(yr_s)
+            val = float(val_s)
+        except ValueError:
+            continue
+        if min_year <= yr <= RAW_END_YEAR and math.isfinite(val):
+            out.setdefault(iso3, {})[yr] = val
+    return out
+
+
+def fetch_owid_intl_students() -> dict[str, dict[int, float]]:
+    return fetch_owid_annual_csv(
+        "https://ourworldindata.org/grapher/share-of-students-from-abroad.csv?v=1&csvType=full&useColumnShortNames=true"
+    )
+
+
+def fetch_owid_pisa_math() -> dict[str, dict[int, float]]:
+    return fetch_owid_annual_csv(
+        "https://ourworldindata.org/grapher/pisa-test-score-mean-performance-on-the-mathematics-scale.csv?v=1&csvType=full&useColumnShortNames=true"
+    )
+
+
+def fetch_owid_pisa_read() -> dict[str, dict[int, float]]:
+    return fetch_owid_annual_csv(
+        "https://ourworldindata.org/grapher/pisa-test-score-mean-performance-on-the-reading-scale.csv?v=1&csvType=full&useColumnShortNames=true"
+    )
+
+
 def clip(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
 
@@ -344,6 +391,7 @@ def build_transformed_series(
     raw_wb: dict[str, dict[str, dict[int, float]]],
     eci_map: dict[str, dict[int, float]],
     school_map: dict[str, dict[int, float]],
+    intl_stu_map: dict[str, dict[int, float]],
 ) -> tuple[dict[str, dict[str, dict[int, float]]], dict[str, tuple[float, float]]]:
     """Compute annual transformed values (with bounded LOCF) and latest scale metadata."""
     pop_map = raw_wb["SP.POP.TOTL"]
@@ -368,6 +416,7 @@ def build_transformed_series(
     all_raw: dict[str, dict[str, dict[int, float]]] = dict(raw_wb)
     all_raw["OEC_ECI"] = eci_map
     all_raw["OWID_SCHOOL"] = school_map
+    all_raw["OWID_INTL_STU"] = intl_stu_map
 
     transformed: dict[str, dict[str, dict[int, float]]] = {}
     for meta in INDICATORS_META:
@@ -502,6 +551,9 @@ def build_country_records(
     raw_wb: dict[str, dict[str, dict[int, float]]],
     eci_map: dict[str, dict[int, float]],
     school_map: dict[str, dict[int, float]],
+    intl_stu_map: dict[str, dict[int, float]],
+    pisa_math_map: dict[str, dict[int, float]],
+    pisa_read_map: dict[str, dict[int, float]],
     transformed: dict[str, dict[str, dict[int, float]]],
     ind_scores: dict[str, dict[str, dict[int, float]]],
     scale_meta: dict[str, tuple[float, float]],
@@ -582,13 +634,37 @@ def build_country_records(
         if cov < 11 and iso3 not in FEATURED_ISO3:
             continue
 
-        # Key raw hard indicators snapshot for PK diagnostic cards
+        # Key raw hard indicators snapshot for PK diagnostic cards & Phase 3 calibration/risk layer
         pat_raw = latest_raw(raw_wb["IP.PAT.RESD"], iso3)
         art_raw = latest_raw(raw_wb["IP.JRN.ARTC.SC"], iso3)
         pop_m = pop / 1_000_000.0 if pop > 0 else 0.0
         fdi_t = latest_raw(transformed["BX.KLT.DINV.WD.GD.ZS"], iso3, max_lag=0)
         mig_t = latest_raw(transformed["SM.POP.NETM"], iso3, max_lag=0)
-        raw_snapshot: dict[str, float | None] = {
+        intl_stu_val = latest_raw(intl_stu_map, iso3, target_y=2024, max_lag=6)
+        tfr_val = latest_raw(raw_wb["SP.DYN.TFRT.IN"], iso3, target_y=2024, max_lag=4)
+        age65_val = latest_raw(raw_wb["SP.POP.65UP.TO.ZS"], iso3, target_y=2024, max_lag=4)
+
+        demo_flag: str | None = None
+        if tfr_val is not None or age65_val is not None:
+            if (tfr_val is not None and tfr_val < 1.30) or (age65_val is not None and age65_val >= 21.0):
+                demo_flag = "red"
+            elif (tfr_val is not None and tfr_val < 1.80) or (age65_val is not None and age65_val >= 14.0):
+                demo_flag = "amber"
+            else:
+                demo_flag = "green"
+
+        pisa_avg: int | None = None
+        pisa_yr: int | None = None
+        pm_y = pisa_math_map.get(iso3) or {}
+        pr_y = pisa_read_map.get(iso3) or {}
+        for py in range(2024, 2014, -1):
+            vals_p = [v for v in (pm_y.get(py), pr_y.get(py)) if v is not None]
+            if vals_p:
+                pisa_avg = int(round(statistics.mean(vals_p)))
+                pisa_yr = py
+                break
+
+        raw_snapshot: dict[str, Any] = {
             "eci": _r(latest_raw(eci_map, iso3), 2),
             "rd": _r(latest_raw(raw_wb["GB.XPD.RSDV.GD.ZS"], iso3), 2),
             "pat_pm": _r(pat_raw / pop_m, 1) if (pat_raw is not None and pop_m > 0) else None,
@@ -601,6 +677,12 @@ def build_country_records(
             "trade": _r(latest_raw(raw_wb["NE.TRD.GNFS.ZS"], iso3), 1),
             "fem_lfp": _r(latest_raw(raw_wb["SL.TLF.CACT.FE.ZS"], iso3), 1),
             "art_pm": _r(art_raw / pop_m, 1) if (art_raw is not None and pop_m > 0) else None,
+            "intl_stu": _r(intl_stu_val, 1),
+            "pisa": pisa_avg,
+            "pisa_yr": pisa_yr,
+            "tfr": _r(tfr_val, 2),
+            "age65": _r(age65_val, 1),
+            "demo_flag": demo_flag,
         }
 
         is_featured = iso3 in FEATURED_ISO3
@@ -646,17 +728,23 @@ def main() -> int:
     countries = fetch_wb_countries()
     print(f"      Loaded {len(countries)} sovereign/territory entries.", flush=True)
 
-    print("[2/4] Fetching 18 World Bank + OEC ECI + OWID Schooling feeds concurrently...", flush=True)
+    print("[2/4] Fetching 20 World Bank + OEC ECI + 4 OWID feeds concurrently...", flush=True)
     raw_wb: dict[str, dict[str, dict[int, float]]] = {}
     eci_map: dict[str, dict[int, float]] = {}
     school_map: dict[str, dict[int, float]] = {}
+    intl_stu_map: dict[str, dict[int, float]] = {}
+    pisa_math_map: dict[str, dict[int, float]] = {}
+    pisa_read_map: dict[str, dict[int, float]] = {}
 
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
         futs: dict[Any, str] = {}
         for code, extra in WB_INDICATORS:
             futs[pool.submit(fetch_wb_indicator, code, extra)] = f"WB:{code}"
         futs[pool.submit(fetch_oec_eci)] = "OEC:ECI"
         futs[pool.submit(fetch_owid_schooling)] = "OWID:SCHOOL"
+        futs[pool.submit(fetch_owid_intl_students)] = "OWID:INTL_STU"
+        futs[pool.submit(fetch_owid_pisa_math)] = "OWID:PISA_MATH"
+        futs[pool.submit(fetch_owid_pisa_read)] = "OWID:PISA_READ"
 
         for fut in as_completed(futs):
             label = futs[fut]
@@ -667,6 +755,15 @@ def main() -> int:
             elif label == "OWID:SCHOOL":
                 school_map = res
                 print(f"      [OK] {label:24s} countries={len(school_map)}", flush=True)
+            elif label == "OWID:INTL_STU":
+                intl_stu_map = res
+                print(f"      [OK] {label:24s} countries={len(intl_stu_map)}", flush=True)
+            elif label == "OWID:PISA_MATH":
+                pisa_math_map = res
+                print(f"      [OK] {label:24s} countries={len(pisa_math_map)}", flush=True)
+            elif label == "OWID:PISA_READ":
+                pisa_read_map = res
+                print(f"      [OK] {label:24s} countries={len(pisa_read_map)}", flush=True)
             else:
                 code, dmap = res
                 raw_wb[code] = dmap
@@ -674,9 +771,21 @@ def main() -> int:
 
     print("[3/4] Applying pooled global standardization (2005-2024, P02/P98 -> [5, 100])...", flush=True)
     profiles = load_profiles()
-    transformed, scale_meta = build_transformed_series(countries, raw_wb, eci_map, school_map)
+    transformed, scale_meta = build_transformed_series(countries, raw_wb, eci_map, school_map, intl_stu_map)
     ind_scores = standardize_pooled(transformed, scale_meta)
-    records = build_country_records(countries, raw_wb, eci_map, school_map, transformed, ind_scores, scale_meta, profiles)
+    records = build_country_records(
+        countries,
+        raw_wb,
+        eci_map,
+        school_map,
+        intl_stu_map,
+        pisa_math_map,
+        pisa_read_map,
+        transformed,
+        ind_scores,
+        scale_meta,
+        profiles,
+    )
 
     payload = {
         "version": 1,
@@ -698,7 +807,7 @@ def main() -> int:
     dim_names = [d["short"] for d in DIMENSIONS]
     by_iso = {c["iso3"]: c for c in records}
     anchors = ["SGP", "CHE", "USA", "DEU", "KOR", "JPN", "IRL", "CHN", "POL", "EST", "VNM", "IND", "TUR", "BRA", "ARG"]
-    print(f"{'ISO3':4s} {'国家':8s} {'综合(2024)':>10s} {'10YΔ':>7s} {'20YΔ':>7s} | {'活力':>5s} {'制度':>5s} {'科技':>5s} {'教育':>5s} {'开放':>5s} | {'短板':>6s}")
+    print(f"{'ISO3':4s} {'国家':8s} {'综合(2024)':>10s} {'10YΔ':>7s} {'20YΔ':>7s} | {'活力':>5s} {'制度':>5s} {'科技':>5s} {'教育':>5s} {'开放':>5s} | {'PISA':>4s} {'留学%':>5s} {'TFR':>4s} {'65+%':>5s} {'风险':>5s}")
     for idx, iso in enumerate(anchors, 1):
         c = by_iso.get(iso)
         if not c:
@@ -708,10 +817,16 @@ def main() -> int:
         s14 = c["series"][YEARS.index(2014)]
         s05 = c["series"][0]
         g24, g14, g05 = _geo_mean(s24), _geo_mean(s14), _geo_mean(s05)
-        min_i = min(range(5), key=lambda i: s24[i])
+        raw = c["raw"]
+        pisa_s = str(raw["pisa"]) if raw.get("pisa") is not None else "—"
+        stu_s = f"{raw['intl_stu']:.1f}" if raw.get("intl_stu") is not None else "—"
+        tfr_s = f"{raw['tfr']:.2f}" if raw.get("tfr") is not None else "—"
+        a65_s = f"{raw['age65']:.1f}" if raw.get("age65") is not None else "—"
+        dflg = raw.get("demo_flag") or "—"
         print(
             f"{iso:4s} {c['zh']:8s} {g24:10.1f} {g24-g14:+7.1f} {g24-g05:+7.1f} | "
-            f"{s24[0]:5.1f} {s24[1]:5.1f} {s24[2]:5.1f} {s24[3]:5.1f} {s24[4]:5.1f} | {dim_names[min_i]}"
+            f"{s24[0]:5.1f} {s24[1]:5.1f} {s24[2]:5.1f} {s24[3]:5.1f} {s24[4]:5.1f} | "
+            f"{pisa_s:>4s} {stu_s:>5s} {tfr_s:>4s} {a65_s:>5s} {dflg:>5s}"
         )
 
     print(f"\nCompleted in {time.monotonic() - t0:.1f}s", flush=True)
