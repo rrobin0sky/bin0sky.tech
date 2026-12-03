@@ -8,19 +8,34 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=binos2026-v2">
   <script>
     (function() {
+      function redirectToLogin() {
+        try {
+          if (window.top !== window.self) {
+            window.parent.postMessage({
+              type: "B0_AUTH_REQUIRED",
+              needScope: "labs:golden_goose",
+              reason: "「金鹅自由实验室」需授权访问，请先登录已授权账号"
+            }, window.location.origin);
+            return;
+          }
+        } catch (e) {}
+        window.location.replace("/#login?redirect_uri=" + encodeURIComponent(window.location.href));
+      }
+
       try {
         // 边缘 Worker 已强制拦截未鉴权请求；此处额外通过 /api/auth/me 做客户端二次核验（禁止仅凭 localStorage/Cookie 放行）
-        fetch("/api/auth/me", { credentials: "include" })
+        fetch("/api/auth/me", { credentials: "include", cache: "no-store" })
           .then(function(res) { return res.ok ? res.json() : null; })
           .then(function(data) {
             var scopes = (data && (data.scopes || (data.user && data.user.scopes))) || [];
             var role = (data && (data.role || (data.user && data.user.role))) || "guest";
             if (!data || !data.authenticated || (role !== "admin" && scopes.indexOf("labs:golden_goose") === -1)) {
-              window.location.replace("/#login?redirect_uri=" + encodeURIComponent(window.location.href));
+              redirectToLogin();
             }
           })
-          .catch(function() {
-            window.location.replace("/#login?redirect_uri=" + encodeURIComponent(window.location.href));
+          .catch(function(err) {
+            if (err && err.name === "AbortError") return;
+            redirectToLogin();
           });
 
         var params = new URLSearchParams(window.location.search);

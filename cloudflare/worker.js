@@ -12,6 +12,7 @@
 const ALL_SCOPES = [
   'labs:golden_goose',
   'labs:macro_monitor',
+  'labs:nations_5d',
   'netbom:cost_view',
   'netbom:publish',
   'ambient:vip',
@@ -71,6 +72,8 @@ export default {
       '/breakdown-12w': '#/breakdown-12w',
       '/macro-monitor': '#/macro-monitor',
       '/macro': '#/macro-monitor',
+      '/nations-5d': '#/nations-5d',
+      '/nations': '#/nations-5d',
     };
 
     if (hashRoutes[cleanPath]) {
@@ -92,6 +95,21 @@ export default {
     if (decodedPath.includes('macro_monitor')) {
       const user = await authenticateRequest(request, env);
       if (!requireScope(user, 'labs:macro_monitor')) {
+        const redirectTarget = encodeURIComponent(`${pathname}${search}`);
+        return Response.redirect(`${url.origin}/#login?redirect_uri=${redirectTarget}`, 302);
+      }
+    }
+    if (decodedPath.includes('nations_5d')) {
+      const user = await authenticateRequest(request, env);
+      if (!requireScope(user, 'labs:nations_5d')) {
+        if (decodedPath.endsWith('.json')) {
+          const corsHeaders = getAuthCorsHeaders(request);
+          return jsonResponse(
+            corsHeaders,
+            { error: user ? '当前账号无全球国运观察台权限 (labs:nations_5d)' : '请先登录后再访问', needAuth: !user, forbidden: !!user },
+            user ? 403 : 401
+          );
+        }
         const redirectTarget = encodeURIComponent(`${pathname}${search}`);
         return Response.redirect(`${url.origin}/#login?redirect_uri=${redirectTarget}`, 302);
       }

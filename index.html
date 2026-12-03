@@ -500,6 +500,10 @@
                   <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="item.macro-monitor">宏观信号周检表</div>
                   <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="card.macro-monitor.tag">道指/黄金比、中美 ERP 与 5 项金融危机先导红绿灯自动追踪。</div>
                 </button>
+                <button id="megaBtnNations5d" type="button" onclick="closeNavPopover(); loadStage('nations-5d')" class="linear-mega-item hidden">
+                  <div class="text-[14px] font-medium text-[#F7F8F8]" data-i18n="item.nations-5d">全球国运五维观察台</div>
+                  <div class="text-[12.5px] text-[var(--text-muted)] mt-0.5 leading-snug" data-i18n="card.nations-5d.tag">153 国 20 年演进四象限、短板几何乘数与权重沙盒。</div>
+                </button>
               </div>
               <div class="px-4 py-2.5 border-t border-white/[0.06] bg-white/[0.015] flex items-center justify-between text-[12.5px]">
                 <span class="text-[var(--text-muted)]" data-i18n="mega.hint.labs">受控访问的推演空间</span>
@@ -883,6 +887,22 @@
                 </div>
               </div>
 
+              <!-- Global Nations 5D Lab (受控展示：仅管理员或 labs:nations_5d 可见) -->
+              <div id="card-nations-5d" tabindex="0" onclick="loadStage('nations-5d')" data-category="labs" class="bento-card hidden group p-5 sm:p-6 flex flex-col justify-between cursor-pointer">
+                <div>
+                  <div class="flex items-center justify-between mb-4">
+                    <div class="w-8 h-8 rounded-[8px] bg-[var(--accent-subtle)] text-[var(--accent-hover)] border border-[var(--border-hairline)] flex items-center justify-center flex-shrink-0 bento-icon">
+                      <i data-lucide="compass" class="w-4 h-4"></i>
+                    </div>
+                    <i data-lucide="arrow-up-right" class="w-4 h-4 text-[var(--text-muted)] opacity-0 -translate-x-0.5 translate-y-0.5 group-hover:opacity-80 group-hover:translate-x-0 group-hover:translate-y-0 transition-all duration-300"></i>
+                  </div>
+                  <h3 class="font-semibold text-[16px] text-[var(--text-primary)] tracking-[-0.018em] group-hover:text-[var(--accent-hover)] transition-colors duration-200" data-i18n="item.nations-5d">全球国运五维观察台</h3>
+                  <p class="text-[14px] text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] mt-2 leading-[1.7] transition-colors duration-200" data-i18n="card.nations-5d.tag">
+                    153 国 20 年演进四象限、短板几何乘数与权重沙盒。
+                  </p>
+                </div>
+              </div>
+
             </div>
           </section>
 
@@ -1064,6 +1084,7 @@
       'labs': { title: '前沿实验总览', category: 'LABS', src: null, hash: '#/labs' },
       'golden-goose': { title: '金鹅自由实验室', category: 'LABS', src: '/labs/golden_goose.html', hash: '#/golden-goose' },
       'macro-monitor': { title: '宏观信号周检表', category: 'LABS', src: '/labs/macro_monitor.html', hash: '#/macro-monitor' },
+      'nations-5d': { title: '全球国运五维观察台', category: 'LABS', src: '/labs/nations_5d.html', hash: '#/nations-5d' },
       'icon': { title: 'ArchIcons', category: 'APPS', src: 'https://icon.bin0sky.tech', hash: '#/icon' },
       'ppt': { title: 'SlideCraft', category: 'APPS', src: 'https://ppt.bin0sky.tech', hash: '#/ppt' },
       'console': { title: 'AIConsole', category: 'APPS', src: 'https://console.bin0sky.tech', hash: '#/console' },
@@ -1131,6 +1152,8 @@
         'card.golden-goose.tag': '复利曲线、安全提现率与永续现金流的静默时间推演。',
         'item.macro-monitor': '宏观信号周检表',
         'card.macro-monitor.tag': '道指/黄金比、中美 ERP 与 5 项金融危机先导红绿灯自动追踪。',
+        'item.nations-5d': '全球国运五维观察台',
+        'card.nations-5d.tag': '153 国 20 年演进四象限、短板几何乘数与权重沙盒。',
         'card.archicons.tag': '将复杂云网拓扑收拢为一目了然的 2.5D 矢量图元。',
         'card.slidecraft.tag': '把零散灵感静静铺陈成结构清晰的演示文稿。',
         'card.aiconsole.tag': '伴随 macOS 呼吸的原生 AI 终端，温和抚平晦涩报错。',
@@ -1212,6 +1235,8 @@
         'card.golden-goose.tag': 'Quiet long-horizon projections of compounding, safe withdrawal, and cashflow.',
         'item.macro-monitor': 'Macro Signal Monitor',
         'card.macro-monitor.tag': 'Auto-updated Dow/Gold, US/CN ERP & 5 financial crisis leading traffic lights.',
+        'item.nations-5d': 'Global Nations 5D Observatory',
+        'card.nations-5d.tag': '20-year quadrant evolution across 153 economies with geometric bottleneck & weight sandbox.',
         'card.archicons.tag': 'Distilling complex cloud and network topologies into crisp 2.5D vector icons.',
         'card.slidecraft.tag': 'Turning scattered thoughts into calm, structured technical presentations.',
         'card.aiconsole.tag': 'A native macOS terminal with quiet intelligence for tracing root causes.',
@@ -1287,7 +1312,8 @@
     function filterOverview(category, updateHash = true) {
       const canAccessGoldenGoose = hasScope('labs:golden_goose');
       const canAccessMacroMonitor = hasScope('labs:macro_monitor');
-      const canAccessAnyLab = canAccessGoldenGoose || canAccessMacroMonitor;
+      const canAccessNations5d = hasScope('labs:nations_5d');
+      const canAccessAnyLab = canAccessGoldenGoose || canAccessMacroMonitor || canAccessNations5d;
       if (category === 'labs' && !canAccessAnyLab) {
         category = 'all';
       }
@@ -1325,6 +1351,10 @@
           return;
         }
         if (card.id === 'card-macro-monitor' && !canAccessMacroMonitor) {
+          card.style.display = 'none';
+          return;
+        }
+        if (card.id === 'card-nations-5d' && !canAccessNations5d) {
           card.style.display = 'none';
           return;
         }
@@ -1370,6 +1400,15 @@
     }
 
     function loadCategoryHub(category) {
+      if (category === 'labs' && !authInitialized) {
+        const reqSeq = ++routeSeq;
+        ensureAuthInitialized().then(() => {
+          if (reqSeq !== routeSeq) return;
+          loadCategoryHub('labs');
+        });
+        return;
+      }
+      routeSeq++;
       closeNavPopover();
       const viewOverview = document.getElementById('stageOverview');
       const viewFrame = document.getElementById('stageFrameContainer');
@@ -1494,6 +1533,7 @@
     function loadStage(key, updateHistory = true) {
       closeNavPopover();
       if (key === 'ambient') {
+        routeSeq++;
         openAmbientZen(updateHistory);
         return;
       }
@@ -1506,22 +1546,45 @@
       }
       playHaptic('click');
 
-      // 金鹅自由实验室：需管理员或 labs:golden_goose 权限
-      if (key === 'golden-goose' && !hasScope('labs:golden_goose')) {
-        pendingStageAfterLogin = 'golden-goose';
+      const protectedCfg = PROTECTED_STAGE_SCOPES[key];
+      if (protectedCfg && !hasScope(protectedCfg.scope)) {
         const isZh = (document.documentElement.getAttribute('lang') || 'zh').startsWith('zh');
-        openLoginModal(isZh ? '「金鹅自由实验室」需授权访问，请先登录已授权账号' : 'Golden Goose Lab requires authorization. Please login first.');
+        if (!authInitialized) {
+          const reqSeq = ++routeSeq;
+          const viewOverview = document.getElementById('stageOverview');
+          const viewFrame = document.getElementById('stageFrameContainer');
+          const loadingOverlay = document.getElementById('stageLoadingOverlay');
+          if (viewOverview) viewOverview.classList.add('hidden');
+          if (viewFrame) {
+            viewFrame.classList.remove('hidden');
+            viewFrame.classList.add('flex');
+          }
+          if (loadingOverlay) {
+            loadingOverlay.style.opacity = '1';
+            loadingOverlay.style.pointerEvents = 'auto';
+          }
+          ensureAuthInitialized().then(() => {
+            if (reqSeq !== routeSeq) return;
+            if (hasScope(protectedCfg.scope)) {
+              loadStage(key, updateHistory);
+            } else {
+              if (loadingOverlay) {
+                loadingOverlay.style.opacity = '0';
+                loadingOverlay.style.pointerEvents = 'none';
+              }
+              loadStage('overview', false);
+              pendingStageAfterLogin = key;
+              openLoginModal(isZh ? protectedCfg.zh : protectedCfg.en);
+            }
+          });
+          return;
+        }
+        pendingStageAfterLogin = key;
+        openLoginModal(isZh ? protectedCfg.zh : protectedCfg.en);
         return;
       }
 
-      // 宏观信号周检表：需管理员或 labs:macro_monitor 权限
-      if (key === 'macro-monitor' && !hasScope('labs:macro_monitor')) {
-        pendingStageAfterLogin = 'macro-monitor';
-        const isZh = (document.documentElement.getAttribute('lang') || 'zh').startsWith('zh');
-        openLoginModal(isZh ? '「宏观信号周检表」需授权访问，请先登录已授权账号' : 'Macro Signal Monitor requires authorization. Please login first.');
-        return;
-      }
-
+      routeSeq++;
       const stage = STAGES[key] || STAGES['overview'];
       const viewOverview = document.getElementById('stageOverview');
       const viewFrame = document.getElementById('stageFrameContainer');
@@ -1678,7 +1741,8 @@
       'cycle-13w': 'item.cycle_13w',
       'breakdown-12w': 'item.breakdown_12w',
       'golden-goose': 'item.golden-goose',
-      'macro-monitor': 'item.macro-monitor'
+      'macro-monitor': 'item.macro-monitor',
+      'nations-5d': 'item.nations-5d'
     };
 
     function updateBreadcrumb(category, stageKey) {
@@ -1840,6 +1904,52 @@
     };
     let currentAuthTab = 'login'; // 'login' | 'register' | 'change-password'
     let pendingStageAfterLogin = null;
+    let authInitialized = false;
+    let authInitPromise = null;
+    let routeSeq = 0;
+
+    const PROTECTED_STAGE_SCOPES = {
+      'golden-goose': {
+        scope: 'labs:golden_goose',
+        zh: '「金鹅自由实验室」需授权访问，请先登录已授权账号',
+        en: 'Golden Goose Lab requires authorization. Please login first.',
+      },
+      'macro-monitor': {
+        scope: 'labs:macro_monitor',
+        zh: '「宏观信号周检表」需授权访问，请先登录已授权账号',
+        en: 'Macro Signal Monitor requires authorization. Please login first.',
+      },
+      'nations-5d': {
+        scope: 'labs:nations_5d',
+        zh: '「全球国运五维观察台」需授权访问，请先登录已授权账号',
+        en: 'Global Nations 5D Observatory requires authorization. Please login first.',
+      },
+    };
+
+    function ensureAuthInitialized() {
+      if (authInitialized) {
+        return Promise.resolve(currentAuthUser);
+      }
+      if (!authInitPromise) {
+        authInitPromise = fetchCurrentAuth();
+      }
+      return authInitPromise;
+    }
+
+    function getRequiredScopeForRedirectUri(redirectUri) {
+      if (!redirectUri) return null;
+      const lower = String(redirectUri).toLowerCase();
+      if (lower.includes('golden_goose') || lower.includes('golden-goose')) {
+        return 'labs:golden_goose';
+      }
+      if (lower.includes('macro_monitor') || lower.includes('macro-monitor')) {
+        return 'labs:macro_monitor';
+      }
+      if (lower.includes('nations_5d') || lower.includes('nations-5d')) {
+        return 'labs:nations_5d';
+      }
+      return null;
+    }
 
     function checkIsAdmin() {
       return !!(currentAuthUser && currentAuthUser.authenticated && currentAuthUser.role === 'admin');
@@ -1906,7 +2016,8 @@
       const isLogged = checkIsLoggedIn();
       const canGoldenGoose = hasScope('labs:golden_goose');
       const canMacroMonitor = hasScope('labs:macro_monitor');
-      const canAnyLab = canGoldenGoose || canMacroMonitor;
+      const canNations5d = hasScope('labs:nations_5d');
+      const canAnyLab = canGoldenGoose || canMacroMonitor || canNations5d;
       const isZh = (document.documentElement.getAttribute('lang') || 'zh').startsWith('zh');
       
       // 1. Auth Button
@@ -1945,6 +2056,8 @@
       if (megaGolden) megaGolden.classList.toggle('hidden', !canGoldenGoose);
       const megaMacro = document.getElementById('megaBtnMacroMonitor');
       if (megaMacro) megaMacro.classList.toggle('hidden', !canMacroMonitor);
+      const megaNations = document.getElementById('megaBtnNations5d');
+      if (megaNations) megaNations.classList.toggle('hidden', !canNations5d);
 
       const cardGolden = document.getElementById('card-golden-goose');
       if (cardGolden) {
@@ -1969,6 +2082,19 @@
         } else {
           cardMacro.classList.add('hidden');
           cardMacro.style.display = 'none';
+        }
+      }
+
+      const cardNations = document.getElementById('card-nations-5d');
+      if (cardNations) {
+        if (canNations5d) {
+          cardNations.classList.remove('hidden');
+          if (currentCategoryFilter === 'all' || currentCategoryFilter === 'labs') {
+            cardNations.style.display = '';
+          }
+        } else {
+          cardNations.classList.add('hidden');
+          cardNations.style.display = 'none';
         }
       }
 
@@ -2114,11 +2240,10 @@
 
     function openLoginModal(reason) {
       const subtitle = document.getElementById('authModalSubtitle');
-      const isZh = (document.documentElement.getAttribute('lang') || 'zh').startsWith('zh');
+      switchAuthTab('login');
       if (subtitle && reason) {
         subtitle.textContent = reason;
       }
-      switchAuthTab('login');
       toggleAuthModal(true);
     }
 
@@ -2177,10 +2302,13 @@
       if (
         curKey === 'golden-goose' ||
         curKey === 'macro-monitor' ||
+        curKey === 'nations-5d' ||
         location.hash.includes('golden-goose') ||
         location.hash.includes('goose') ||
         location.hash.includes('macro-monitor') ||
-        location.hash.includes('macro')
+        location.hash.includes('macro') ||
+        location.hash.includes('nations-5d') ||
+        location.hash.includes('nations')
       ) {
         loadStage('overview');
       }
@@ -2327,6 +2455,7 @@
           return;
         }
 
+        const targetStage = pendingStageAfterLogin;
         toggleAuthModal(false);
 
         const redirectUri = getSafeRedirectUri();
@@ -2335,10 +2464,16 @@
           return;
         }
 
-        if (pendingStageAfterLogin) {
-          const target = pendingStageAfterLogin;
-          pendingStageAfterLogin = null;
-          loadStage(target);
+        if (targetStage) {
+          loadStage(targetStage);
+          return;
+        }
+
+        const curHash = location.hash.toLowerCase();
+        if (curHash === '#login' || curHash.startsWith('#login?') || curHash === '#/login' || curHash.startsWith('#/login?')) {
+          try {
+            history.replaceState(null, '', location.pathname + location.search);
+          } catch (err) {}
         }
       } catch (ex) {
         if (err) {
@@ -2355,7 +2490,7 @@
 
     async function fetchCurrentAuth() {
       try {
-        const res = await fetch('/api/auth/me', { credentials: 'include' });
+        const res = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           if (data && data.authenticated && (data.user || data.uid)) {
@@ -2371,7 +2506,7 @@
             localStorage.setItem('b0_auth_role', currentAuthUser.role);
             localStorage.setItem('b0_auth_username', currentAuthUser.username);
             updateAuthUI();
-            return;
+            return currentAuthUser;
           }
           // 服务端明确返回未登录：清理可能残留的本地缓存，防止伪造
           currentAuthUser = { authenticated: false, role: 'guest', username: '', uid: '', scopes: [], mustChangePassword: false };
@@ -2381,13 +2516,17 @@
             setRootDomainCookie('b0_auth_role', '');
           } catch (err) {}
           updateAuthUI();
-          return;
+          return currentAuthUser;
         }
       } catch (e) {}
+      finally {
+        authInitialized = true;
+      }
 
       // Fail closed: 服务端不可达时不信任本地角色缓存，默认降级为访客
       currentAuthUser = { authenticated: false, role: 'guest', username: '', uid: '', scopes: [], mustChangePassword: false };
       updateAuthUI();
+      return currentAuthUser;
     }
 
     function isTrustedMessageOrigin(origin) {
@@ -2482,27 +2621,44 @@
         } catch(err) {}
         syncLangToIframe();
       } else if (type === 'B0_REQUEST_AUTH') {
-        syncAuthToIframe();
-      } else if (type === 'B0_OPEN_LOGIN' || type === 'B0_AUTH_REQUIRED') {
-        const isZh = (document.documentElement.getAttribute('lang') || 'zh').startsWith('zh');
-        const needScope = typeof e.data.needScope === 'string' ? e.data.needScope.trim() : '';
-        const customReason = typeof e.data.reason === 'string' ? e.data.reason.trim() : '';
-
-        if (checkIsLoggedIn() && needScope && !hasScope(needScope)) {
-          const scopeMsg = customReason || (isZh
-            ? `当前账号 [${currentAuthUser.username}] 暂未开通 ${needScope} 权限，请联系管理员授权或切换账号`
-            : `Account [${currentAuthUser.username}] lacks scope (${needScope}). Contact admin or switch account.`);
-          showToast(scopeMsg, { variant: 'warning', duration: 3500 });
-          openLoginModal(scopeMsg);
-          return;
+        if (!authInitialized) {
+          ensureAuthInitialized().then(() => syncAuthToIframe());
+        } else {
+          syncAuthToIframe();
         }
+      } else if (type === 'B0_OPEN_LOGIN' || type === 'B0_AUTH_REQUIRED') {
+        const handleAuthRequest = () => {
+          const isZh = (document.documentElement.getAttribute('lang') || 'zh').startsWith('zh');
+          const needScope = typeof e.data.needScope === 'string' ? e.data.needScope.trim() : '';
+          const customReason = typeof e.data.reason === 'string' ? e.data.reason.trim() : '';
 
-        const defaultReason = isZh
-          ? '该子应用功能需要登录统一账号后继续'
-          : 'Sign in with your BinOS account to continue.';
-        openLoginModal(customReason || defaultReason);
-        if (e.data.mode === 'register') {
-          switchAuthTab('register');
+          if (type === 'B0_AUTH_REQUIRED' && checkIsLoggedIn() && (!needScope || hasScope(needScope))) {
+            syncAuthToIframe();
+            return;
+          }
+
+          if (checkIsLoggedIn() && needScope && !hasScope(needScope)) {
+            const scopeMsg = customReason || (isZh
+              ? `当前账号 [${currentAuthUser.username}] 暂未开通 ${needScope} 权限，请联系管理员授权或切换账号`
+              : `Account [${currentAuthUser.username}] lacks scope (${needScope}). Contact admin or switch account.`);
+            showToast(scopeMsg, { variant: 'warning', duration: 3500 });
+            openLoginModal(scopeMsg);
+            return;
+          }
+
+          const defaultReason = isZh
+            ? '该子应用功能需要登录统一账号后继续'
+            : 'Sign in with your BinOS account to continue.';
+          openLoginModal(customReason || defaultReason);
+          if (e.data.mode === 'register') {
+            switchAuthTab('register');
+          }
+        };
+
+        if (!authInitialized) {
+          ensureAuthInitialized().then(handleAuthRequest);
+        } else {
+          handleAuthRequest();
         }
       } else if (type === 'B0_ROUTE_SYNC') {
         applyChildRouteSync(e.data);
@@ -2615,6 +2771,10 @@
       // 宏观信号周检表：管理员或拥有 labs:macro_monitor 权限者可见
       if (hasScope('labs:macro_monitor')) {
         list.push({ id: 'macro-monitor', title: isZh ? '宏观信号周检表' : 'Macro Signal Monitor', category: 'LABS', badge: '', action: () => loadStage('macro-monitor') });
+      }
+      // 全球国运五维观察台：管理员或拥有 labs:nations_5d 权限者可见
+      if (hasScope('labs:nations_5d')) {
+        list.push({ id: 'nations-5d', title: isZh ? '全球国运五维观察台' : 'Global Nations 5D Observatory', category: 'LABS', badge: '', action: () => loadStage('nations-5d') });
       }
 
       if (checkIsLoggedIn()) {
@@ -2780,8 +2940,35 @@
       const h = location.hash.toLowerCase();
       const p = location.pathname.toLowerCase();
       if (h === '#login' || h.startsWith('#login?') || h === '#/login' || h.startsWith('#/login?')) {
-        loadStage('overview', false);
-        openLoginModal();
+        const reqSeq = ++routeSeq;
+        ensureAuthInitialized().then(() => {
+          if (reqSeq !== routeSeq) return;
+          if (checkIsLoggedIn()) {
+            const redirectUri = getSafeRedirectUri();
+            if (redirectUri) {
+              const neededScope = getRequiredScopeForRedirectUri(redirectUri);
+              if (neededScope && !hasScope(neededScope)) {
+                const isZh = (document.documentElement.getAttribute('lang') || 'zh').startsWith('zh');
+                loadStage('overview', false);
+                openLoginModal(
+                  isZh
+                    ? `当前账号 [${currentAuthUser.username}] 暂未开通 ${neededScope} 权限，请切换已授权账号`
+                    : `Account [${currentAuthUser.username}] lacks scope (${neededScope}). Please switch account.`
+                );
+                return;
+              }
+              window.location.replace(redirectUri);
+              return;
+            }
+            try {
+              history.replaceState(null, '', location.pathname + location.search);
+            } catch (e) {}
+            loadStage('overview', false);
+            return;
+          }
+          loadStage('overview', false);
+          openLoginModal();
+        });
       }
       else if (h === '#/apps' || p.endsWith('/apps')) loadCategoryHub('apps');
       else if (h === '#/notes' || p.endsWith('/notes')) loadCategoryHub('notes');
@@ -2800,6 +2987,7 @@
       else if (h.includes('prompt-sop') || h.includes('prompt') || p.includes('prompt_engineering')) loadStage('prompt-sop', false);
       else if (h.includes('golden-goose') || h.includes('goose') || p.includes('golden_goose')) loadStage('golden-goose', false);
       else if (h.includes('macro-monitor') || h.includes('macro_monitor') || p.endsWith('/macro-monitor') || p.endsWith('/macro')) loadStage('macro-monitor', false);
+      else if (h.includes('nations-5d') || h.includes('nations_5d') || p.endsWith('/nations-5d') || p.endsWith('/nations')) loadStage('nations-5d', false);
       else if (h.includes('population') || h.includes('popul') || p.includes('popul')) loadStage('population', false);
       else loadStage('overview', false);
     }
@@ -2810,7 +2998,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       initTheme();
       updateAuthUI();
-      fetchCurrentAuth();
+      authInitPromise = fetchCurrentAuth();
 
       document.addEventListener('click', (e) => {
         const header = document.getElementById('topHeader');

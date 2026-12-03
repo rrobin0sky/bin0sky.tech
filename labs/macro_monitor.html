@@ -13,18 +13,34 @@
 
   <script>
     (function() {
+      function redirectToLogin() {
+        try {
+          if (window.top !== window.self) {
+            window.parent.postMessage({
+              type: "B0_AUTH_REQUIRED",
+              needScope: "labs:macro_monitor",
+              reason: "「宏观信号周检表」需授权访问，请先登录已授权账号"
+            }, window.location.origin);
+            return;
+          }
+        } catch (e) {}
+        window.location.replace("/#login?redirect_uri=" + encodeURIComponent(window.location.href));
+      }
+      window.__b0RedirectToLogin = redirectToLogin;
+
       try {
-        fetch("/api/auth/me", { credentials: "include" })
+        fetch("/api/auth/me", { credentials: "include", cache: "no-store" })
           .then(function(res) { return res.ok ? res.json() : null; })
           .then(function(data) {
             var scopes = (data && (data.scopes || (data.user && data.user.scopes))) || [];
             var role = (data && (data.role || (data.user && data.user.role))) || "guest";
             if (!data || !data.authenticated || (role !== "admin" && scopes.indexOf("labs:macro_monitor") === -1)) {
-              window.location.replace("/#login?redirect_uri=" + encodeURIComponent(window.location.href));
+              redirectToLogin();
             }
           })
-          .catch(function() {
-            window.location.replace("/#login?redirect_uri=" + encodeURIComponent(window.location.href));
+          .catch(function(err) {
+            if (err && err.name === "AbortError") return;
+            redirectToLogin();
           });
 
         document.documentElement.classList.add("dark");
@@ -1457,7 +1473,11 @@
       try {
         const res = await fetch('/api/macro/dashboard', { credentials: 'include' });
         if (res.status === 401 || res.status === 403) {
-          window.location.replace('/#login?redirect_uri=' + encodeURIComponent(window.location.href));
+          if (typeof window.__b0RedirectToLogin === 'function') {
+            window.__b0RedirectToLogin();
+          } else {
+            window.location.replace('/#login?redirect_uri=' + encodeURIComponent(window.location.href));
+          }
           return;
         }
         const json = await res.json();

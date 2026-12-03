@@ -19,6 +19,7 @@
 | **10 破位基金 12 周追踪**| `bin0sky.tech/notes/breakdown_fund_12weeks_2026.html` | `/Antigravity/bin0sky.tech/notes/` | `rrobin0sky/bin0sky.tech` | 📑 交互研报 NOTES |
 | **11 超跌反转 13 周全景**| `bin0sky.tech/notes/fund_reversal_13weeks_2026.html` | `/Antigravity/bin0sky.tech/notes/` | `rrobin0sky/bin0sky.tech` | 📑 交互研报 NOTES |
 | **12 宏观信号周检表** | `bin0sky.tech/macro-monitor` | `/Antigravity/bin0sky.tech/labs/` | `rrobin0sky/bin0sky.tech` | 🧪 受控实验 LABS |
+| **13 全球国运五维观察台** | `bin0sky.tech/nations-5d` | `/Antigravity/bin0sky.tech/labs/` | `rrobin0sky/bin0sky.tech` | 🧪 受控实验 LABS |
 
 ---
 

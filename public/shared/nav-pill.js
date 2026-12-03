@@ -726,6 +726,15 @@
           </div>
         </div>
       </a>
+      <a href="/labs/nations_5d.html" class="b0-menu-item">
+        <div class="b0-menu-item-left">
+          <span class="b0-menu-icon" style="background: rgba(16,185,129,0.16); color: #34d399;">🧭</span>
+          <div>
+            <div class="b0-menu-name">全球国运五维观察台</div>
+            <div class="b0-menu-desc">153 国 20 年演进四象限、短板几何乘数与权重沙盒</div>
+          </div>
+        </div>
+      </a>
     </div>
   `;
 
