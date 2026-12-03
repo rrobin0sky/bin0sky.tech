@@ -8,6 +8,7 @@ import datetime as dt
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -56,11 +57,14 @@ def main() -> int:
     metrics_out: list[dict[str, Any]] = []
     all_points: list[dict[str, Any]] = []
     ok_count = 0
+    total_t0 = time.monotonic()
 
     for mod in METRIC_MODULES:
         cfg = mod.CONFIG
+        metric_t0 = time.monotonic()
         try:
             metric_obj, points = mod.collect(context, backfill=args.backfill)
+            elapsed = time.monotonic() - metric_t0
             metrics_out.append(metric_obj)
             all_points.extend(points)
             ok_count += 1
@@ -70,10 +74,12 @@ def main() -> int:
             print(
                 f"[OK] {metric_obj['id']:22s} | {lat['date']} | "
                 f"val={lat['value']:.2f}{metric_obj['unit']} | "
-                f"10Y_pct={st['pct_10y']:.1f}% | series={len(metric_obj['series'])} | db_pts={len(points)}{alert_tag}"
+                f"10Y_pct={st['pct_10y']:.1f}% | series={len(metric_obj['series'])} | db_pts={len(points)}{alert_tag} ({elapsed:.1f}s)",
+                flush=True,
             )
         except Exception as exc:  # noqa: BLE001
-            print(f"[ERR] {cfg['id']}: {exc}", file=sys.stderr)
+            elapsed = time.monotonic() - metric_t0
+            print(f"[ERR] {cfg['id']} ({elapsed:.1f}s): {exc}", file=sys.stderr, flush=True)
             metrics_out.append(
                 {
                     "id": cfg["id"],
@@ -122,13 +128,13 @@ def main() -> int:
         out_path = Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps({"snapshot": snapshot, "points_count": len(all_points)}, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"Saved preview JSON to {out_path}")
+        print(f"Saved preview JSON to {out_path}", flush=True)
 
     if args.push:
         token = os.environ.get("MACRO_INGEST_TOKEN", "").strip()
         ingest_url = os.environ.get("MACRO_INGEST_URL", DEFAULT_INGEST_URL).strip() or DEFAULT_INGEST_URL
         if not token:
-            print("ERROR: MACRO_INGEST_TOKEN environment variable is required with --push.", file=sys.stderr)
+            print("ERROR: MACRO_INGEST_TOKEN environment variable is required with --push.", file=sys.stderr, flush=True)
             return 2
 
         chunk_size = 400
@@ -144,14 +150,17 @@ def main() -> int:
                 res = post_ingest(ingest_url, token, payload)
                 print(
                     f"[PUSH chunk {i // chunk_size + 1}/{total_chunks}] "
-                    f"upsertedPoints={res.get('upsertedPoints')} metricsCount={res.get('metricsCount')}"
+                    f"upsertedPoints={res.get('upsertedPoints')} metricsCount={res.get('metricsCount')}",
+                    flush=True,
                 )
         else:
             res = post_ingest(ingest_url, token, {"snapshot": snapshot, "points": [], "mode": "replace"})
-            print(f"[PUSH snapshot-only] metricsCount={res.get('metricsCount')}")
+            print(f"[PUSH snapshot-only] metricsCount={res.get('metricsCount')}", flush=True)
 
+    total_elapsed = time.monotonic() - total_t0
+    print(f"Done: ok={ok_count}/{len(METRIC_MODULES)} points={len(all_points)} elapsed={total_elapsed:.1f}s", flush=True)
     if ok_count == 0:
-        print("FATAL: All macro metrics failed to collect.", file=sys.stderr)
+        print("FATAL: All macro metrics failed to collect.", file=sys.stderr, flush=True)
         return 1
     return 0
 

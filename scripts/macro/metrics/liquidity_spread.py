@@ -18,7 +18,7 @@ CONFIG: dict[str, Any] = {
     "category": "危机预警",
     "group": "crisis",
     "frequency": "日频",
-    "formula": "3个月AA金融商票利率(CPF3M) − 3个月美债(DGS3MO) · 辅以金融压力指数(STLFSI4)",
+    "formula": "3个月AA金融商票利率(DCPF3M) − 3个月美债(DGS3MO) · 辅以金融压力指数(STLFSI4)",
     "unit": "%",
     "decimals": 2,
     "zones": {
@@ -63,7 +63,13 @@ CONFIG: dict[str, Any] = {
 
 
 def collect(context: dict[str, Any], backfill: bool = False) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    cpf3m = fetch_fred_csv("CPF3M", start_date="1997-01-01")
+    cpf3m: dict[str, float] = {}
+    try:
+        cpf3m = fetch_fred_csv("DCPF3M", start_date="1997-01-01")
+    except Exception:  # noqa: BLE001
+        cpf3m = {}
+    if not cpf3m:
+        cpf3m = fetch_fred_csv("CPF3M", start_date="1997-01-01")
     dgs3mo = fetch_fred_csv("DGS3MO", start_date="1997-01-01")
 
     stlfsi_map: dict[str, float] = {}

@@ -7,7 +7,10 @@ import csv
 import datetime as dt
 import io
 import json
+import os
+import shutil
 import statistics
+import subprocess
 import time
 import urllib.error
 import urllib.parse
@@ -240,33 +243,74 @@ def fetch_eastmoney_us_10y2y_spread(
 
 
 def fetch_fred_csv(
-    series_id: str, start_date: str = "1986-01-01", timeout: int = 20, retries: int = 3
+    series_id: str, start_date: str = "1986-01-01", timeout: int = 15, retries: int = 2
 ) -> dict[str, float]:
-    """Fetch historical time series from FRED public CSV endpoint."""
-    url = (
-        f"https://fred.stlouisfed.org/graph/fredgraph.csv"
-        f"?id={urllib.parse.quote(series_id)}&cosd={urllib.parse.quote(start_date)}"
-    )
-    last_err: Exception | None = None
-    raw_csv = ""
-    for attempt in range(retries):
-        req = urllib.request.Request(
-            url,
-            headers={
-                "User-Agent": USER_AGENT,
-                "Accept": "text/csv,text/plain,*/*",
-                "Connection": "close",
-            },
+    """Fetch historical time series from FRED (API key if set, else HTTP/2 curl over fredgraph.csv)."""
+    api_key = os.environ.get("FRED_API_KEY", "").strip()
+    if api_key:
+        api_url = (
+            "https://api.stlouisfed.org/fred/series/observations"
+            f"?series_id={urllib.parse.quote(series_id)}"
+            f"&observation_start={urllib.parse.quote(start_date)}"
+            f"&api_key={urllib.parse.quote(api_key)}&file_type=json"
         )
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                raw_csv = resp.read().decode("utf-8", errors="replace")
-                if raw_csv and "," in raw_csv:
+            payload = http_get_json(api_url, timeout=timeout, retries=retries)
+            out_api: dict[str, float] = {}
+            for row in payload.get("observations") or []:
+                date_str = str(row.get("date") or "").strip()
+                val_str = str(row.get("value") or "").strip()
+                if len(date_str) != 10 or not val_str or val_str == ".":
+                    continue
+                try:
+                    out_api[date_str] = float(val_str)
+                except ValueError:
+                    continue
+            if out_api:
+                return out_api
+        except Exception:  # noqa: BLE001
+            pass
+
+    url = (
+        "https://fred.stlouisfed.org/graph/fredgraph.csv"
+        f"?id={urllib.parse.quote(series_id)}&cosd={urllib.parse.quote(start_date)}"
+    )
+    last_err: Exception | str | None = None
+    raw_csv = ""
+    curl_bin = shutil.which("curl")
+
+    for attempt in range(retries):
+        try:
+            if curl_bin:
+                # Native HTTP/2 + default curl UA avoids Akamai HTTP/1.1 browser-UA tarpitting.
+                proc = subprocess.run(
+                    [curl_bin, "-sS", "-f", "-m", str(timeout), url],
+                    capture_output=True,
+                    text=True,
+                )
+                candidate = proc.stdout if proc.returncode == 0 else ""
+                if candidate and "," in candidate and not candidate.lstrip().startswith("<"):
+                    raw_csv = candidate
                     break
+                last_err = proc.stderr.strip() or f"curl rc={proc.returncode}"
+            else:
+                req = urllib.request.Request(
+                    url,
+                    headers={
+                        "User-Agent": "curl/8.7.1",
+                        "Accept": "text/csv,text/plain,*/*",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    candidate = resp.read().decode("utf-8", errors="replace")
+                    if candidate and "," in candidate and not candidate.lstrip().startswith("<"):
+                        raw_csv = candidate
+                        break
         except Exception as exc:  # noqa: BLE001
             last_err = exc
-            if attempt < retries - 1:
-                time.sleep(1.5 * (2**attempt))
+        if attempt < retries - 1:
+            time.sleep(1.5 * (2**attempt))
+
     if not raw_csv or "," not in raw_csv:
         raise RuntimeError(f"FRED CSV failed for {series_id}: {last_err}")
 
@@ -521,7 +565,7 @@ def build_metric_payload(
     ]
 
     if backfill:
-        points_source = full_records
+        points_source = sorted(merged_series_map.values(), key=lambda x: x[0])
         db_cutoff = "0000-00-00"
     else:
         points_source = records

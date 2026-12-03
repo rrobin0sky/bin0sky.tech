@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       backfill:
-        description: 'Backfill full 10-year historical points into D1'
+        description: 'Backfill full historical points into D1'
         required: false
         type: boolean
         default: false
@@ -17,7 +17,7 @@ on:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,6 +29,8 @@ jobs:
 
       - name: Collect & push macro signals
         env:
+          PYTHONUNBUFFERED: "1"
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           MACRO_INGEST_URL: https://bin0sky.tech/api/macro/ingest
           MACRO_INGEST_TOKEN: ${{ secrets.MACRO_INGEST_TOKEN }}
         run: |
